@@ -7,8 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "font": "python3 scripts/subset-font.py",
-    "check:data": "node scripts/check-data.mjs"
+    "font": "python3 scripts/subset-font.py"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
