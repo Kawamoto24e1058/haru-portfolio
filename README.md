@@ -1,0 +1,25 @@
+# haru-portfolio
+
+「作るのが速い人の、ミックステープ」。川本 晴春の就活用ポートフォリオ（v1）です。
+
+## 開発
+
+```bash
+npm install
+npm run dev      # 開発サーバー
+npm run build    # 型チェック + dist/ へ出力（_headers も生成）
+```
+
+- 作品データ: `src/data/works.json`（`TODO:` で始まる値は画面に［要入力］の目印付きで出る）
+- 点のデータ: `src/data/dots.json`（58件。`hidden_names` は名前とリンクを伏せる）
+- 作品カードと58本の一覧は、ビルド時に HTML へ埋め込む（`vite.config.ts`）
+
+## フォント
+
+Zen Kaku Gothic New（SIL OFL 1.1）を、使う文字だけに絞って `public/fonts/` に置いています。
+文言を変えたら作り直してください（`fonts-src/` に元の TTF を置き、`pip install fonttools brotli` のうえ `npm run font`）。
+
+## 公開（Cloudflare Pages）
+
+- ビルドコマンド: `npm run build` ／ 出力先: `dist`
+- `dist/_headers` に CSP（外部への通信を禁止。埋め込み先の2サイトのみ iframe を許可）を出力します。

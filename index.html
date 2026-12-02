@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>川本 晴春 ― 作るのが速い人の、ミックステープ</title>
+<meta name="description" content="思いついたら、まず動くものにする。約11か月で58本。川本 晴春（桃山学院大学 経済学部）のポートフォリオ。">
+<meta name="theme-color" content="#ECEEEC">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/zkgn-400.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+  // 初回描画の前に演出の設定を反映する（ちらつき防止）
+  try {
+    var m = localStorage.getItem('motion');
+    var r = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (m === 'off' || (m !== 'on' && r)) document.documentElement.classList.add('motion-off');
+  } catch (e) {}
+  document.documentElement.classList.add('js');
+</script>
+</head>
+<body>
+<a class="skip" href="#side-a">作品（A面）へ移動</a>
+
+<header class="hdr" id="hdr">
+  <div class="hdr-in">
+    <a class="hdr-deck" href="#top" aria-label="先頭（開幕）へ戻る">
+      <svg class="mini" viewBox="0 0 56 24" aria-hidden="true">
+        <rect x="0.5" y="0.5" width="55" height="23" rx="3" class="mini-shell"/>
+        <g class="mini-l"><circle cx="17" cy="12" r="5" class="mini-pack"/><g class="mini-hub"><circle cx="17" cy="12" r="2.6"/><path d="M17 9.6v4.8M14.6 12h4.8"/></g></g>
+        <g class="mini-r"><circle cx="39" cy="12" r="9" class="mini-pack"/><g class="mini-hub"><circle cx="39" cy="12" r="2.6"/><path d="M39 9.6v4.8M36.6 12h4.8"/></g></g>
+      </svg>
+      <span class="side-card" aria-hidden="true"><span class="side-card-in"><span>PLAY</span><span>A</span><span>B</span><span>END</span></span></span>
+    </a>
+    <nav class="nav" aria-label="ページ内の移動">
+      <a href="#side-a" data-sec="side-a">A面</a>
+      <a href="#side-b" data-sec="side-b">B面</a>
+      <a href="#contact" data-sec="contact">連絡</a>
+    </nav>
+    <div class="tools">
+      <button type="button" class="tool" id="motion-btn" aria-pressed="false" aria-label="演出をオフにする"><span class="tool-led" aria-hidden="true"></span><span class="lg">演出をオフにする</span><span class="sm" aria-hidden="true">演出オフ</span></button>
+      <button type="button" class="tool" id="inside-btn" aria-pressed="false" aria-controls="inside" aria-label="裏側ビュー"><span class="tool-led" aria-hidden="true"></span><span class="lg">裏側ビュー</span><span class="sm" aria-hidden="true">裏側</span></button>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <!-- 1. 開幕 -->
+  <section class="hero" id="top" aria-labelledby="hero-line">
+    <div class="unit deck" id="deck">
+      <span class="screw tl" aria-hidden="true"></span><span class="screw tr" aria-hidden="true"></span>
+      <span class="screw bl" aria-hidden="true"></span><span class="screw br" aria-hidden="true"></span>
+      <div class="deck-plate" aria-hidden="true"><span>HH-58</span><span>STEREO CASSETTE DECK</span><span>2025.12 — 2026.11</span></div>
+
+      <div class="cassette-bay">
+        <svg class="cassette" viewBox="0 0 360 228" role="img" aria-label="カセットテープ。制作の時間を、テープとして表したもの。">
+          <defs>
+            <clipPath id="win"><rect x="92" y="70" width="176" height="62" rx="8"/></clipPath>
+          </defs>
+          <rect class="c-shell" x="1.5" y="1.5" width="357" height="225" rx="8"/>
+          <rect class="c-face" x="14" y="14" width="332" height="150" rx="5"/>
+          <rect class="c-band" x="24" y="22" width="312" height="22" rx="2"/>
+          <text class="c-txt" x="34" y="37.5">MIXTAPE</text>
+          <text class="c-txt c-num" x="112" y="37.5">No.58</text>
+          <text class="c-side" x="316" y="38" text-anchor="middle">A</text>
+          <path class="c-rule" d="M34 56h292"/>
+          <rect class="c-win" x="92" y="70" width="176" height="62" rx="8"/>
+          <g clip-path="url(#win)">
+            <circle class="c-pack" id="pack-l" cx="140" cy="101" r="14"/>
+            <circle class="c-pack" id="pack-r" cx="220" cy="101" r="36"/>
+          </g>
+          <g class="c-hub" id="hub-l"><circle cx="140" cy="101" r="11"/><path d="M140 91.5v4M140 106.5v4M130.5 101h4M145.5 101h4M133.3 94.3l2.8 2.8M143.9 104.9l2.8 2.8M146.7 94.3l-2.8 2.8M136.1 104.9l-2.8 2.8"/></g>
+          <g class="c-hub" id="hub-r"><circle cx="220" cy="101" r="11"/><path d="M220 91.5v4M220 106.5v4M210.5 101h4M225.5 101h4M213.3 94.3l2.8 2.8M223.9 104.9l2.8 2.8M226.7 94.3l-2.8 2.8M216.1 104.9l-2.8 2.8"/></g>
+          <rect class="c-win-edge" x="92" y="70" width="176" height="62" rx="8"/>
+          <path class="c-bottom" d="M66 226.5 92 176h176l26 50.5"/>
+          <circle class="c-hole" cx="112" cy="204" r="7"/><circle class="c-hole" cx="248" cy="204" r="7"/>
+          <rect class="c-hole" x="150" y="196" width="10" height="10" rx="1.5"/><rect class="c-hole" x="200" y="196" width="10" height="10" rx="1.5"/>
+          <g class="c-screw"><circle cx="24" cy="206" r="5"/><path d="M21 206h6"/></g>
+          <g class="c-screw"><circle cx="336" cy="206" r="5"/><path d="M333 206h6"/></g>
+          <g class="c-screw"><circle cx="180" cy="190" r="4.5"/><path d="M177.5 190h5"/></g>
+        </svg>
+      </div>
+
+      <div class="band" id="band">
+        <div class="band-head" aria-hidden="true"><span>HEAD</span></div>
+        <canvas id="band-canvas" tabindex="0" role="img" aria-label="制作の帯。58本を作成日の順に並べたもの。左右の矢印キーで1本ずつ選べます。" aria-describedby="band-help"></canvas>
+        <p class="vh" id="band-help">選んだ作品の名前と作成日が、すぐ下に表示されます。同じ内容は「58本の一覧」でも確認できます。</p>
+        <div class="tip" id="tip" aria-live="polite" hidden></div>
+      </div>
+
+      <div class="ctrl">
+        <button type="button" class="play" id="play-btn"><span class="play-ico" aria-hidden="true"></span><span class="play-txt">再生</span></button>
+        <div class="counter" aria-hidden="true"><span class="counter-lbl">COUNT</span><span class="counter-num" id="counter">000</span></div>
+        <p class="ctrl-hint" id="ctrl-hint">押すと、すぐ再生します</p>
+      </div>
+    </div>
+
+    <div class="hero-txt">
+      <p class="hero-line" id="hero-line">思いついたら、<wbr>まず動くものにする。</p>
+      <div class="landing" id="landing">
+        <p class="stamp"><span class="stamp-in">約11か月で<b>58</b>本</span></p>
+        <p class="stamp-cap">2025年12月から2026年11月までに作った、動く可能性のあるもの58本（公開51本、非公開7本）。</p>
+      </div>
+      <div class="intro" id="intro">
+        <h1 class="name">川本 晴春</h1>
+        <p class="intro-line"><mark class="todo">［要入力］自己紹介の一行（例：桃山学院大学 経済学部・28卒。作ることが好きです。）</mark></p>
+        <a class="cue" href="#side-a"><span class="cue-arrow" aria-hidden="true"></span>A面へ進む</a>
+      </div>
+      <details class="dotlist">
+        <summary>58本の一覧を見る</summary>
+        <p class="dotlist-note">「非公開扱い」は、取引先や依頼主などの許可を確認中のため、名前を伏せています。「頃」の付いた日付は、おおよその作成日です。</p>
+        <ol><!--@dotlist--></ol>
+      </details>
+    </div>
+  </section>
+
+  <!-- 2. A面 -->
+  <section class="side" id="side-a" aria-labelledby="side-a-h">
+    <div class="seam" aria-hidden="true"><span>02</span><span>SIDE A</span></div>
+    <h2 class="side-h" id="side-a-h"><span class="side-tag">A面</span>使われたもの</h2>
+    <p class="side-sub">実際に、人に使われたものです。</p>
+    <div class="tracks"><!--@side-a--></div>
+  </section>
+
+  <!-- 3. B面 -->
+  <section class="side" id="side-b" aria-labelledby="side-b-h">
+    <div class="seam" aria-hidden="true"><span>03</span><span>SIDE B</span></div>
+    <h2 class="side-h" id="side-b-h"><span class="side-tag">B面</span>試したもの</h2>
+    <p class="side-sub">思いついて、まず動かしてみたものです。</p>
+    <div class="tracks"><!--@side-b--></div>
+  </section>
+
+  <!-- 4. 締め -->
+  <section class="end" id="contact" aria-labelledby="end-h">
+    <div class="seam" aria-hidden="true"><span>04</span><span>END</span></div>
+    <div class="unit end-unit">
+      <span class="screw tl" aria-hidden="true"></span><span class="screw tr" aria-hidden="true"></span>
+      <span class="screw bl" aria-hidden="true"></span><span class="screw br" aria-hidden="true"></span>
+      <h2 class="end-h" id="end-h">このテープを、あなたへ</h2>
+      <p class="end-txt">最後まで聴いてくださり、ありがとうございます。気になる曲があれば、お気軽にご連絡ください。</p>
+      <dl class="contact">
+        <div><dt>メール</dt><dd><mark class="todo">［要入力］本人が指定したメールアドレス</mark></dd></div>
+        <div><dt>GitHub</dt><dd><a href="https://github.com/Kawamoto24e1058" target="_blank" rel="noopener noreferrer">Kawamoto24e1058<span class="arrow" aria-hidden="true">↗</span><span class="vh">（新しいタブで開きます）</span></a></dd></div>
+      </dl>
+      <p><a class="btn btn-primary is-todo" href="#contact" aria-disabled="true">連絡する<span class="vh">（メールアドレスの設定前のため、現在は使えません）</span></a></p>
+    </div>
+  </section>
+</main>
+
+<footer class="ftr">
+  <p>© 2026 川本 晴春</p>
+  <p>Font: Zen Kaku Gothic New（<a href="/fonts/OFL.txt">SIL Open Font License 1.1</a>）。このサイトは外部への通信をしません（「実物をここで動かす」を押したときを除く）。</p>
+</footer>
+
+<aside class="inside" id="inside" aria-labelledby="inside-h" hidden>
+  <h2 class="inside-h" id="inside-h">裏側ビュー</h2>
+  <dl class="inside-dl">
+    <div><dt>描画方式</dt><dd id="i-renderer">Canvas 2D</dd></div>
+    <div><dt>FPS</dt><dd id="i-fps">—</dd></div>
+    <div><dt>フレーム時間</dt><dd id="i-ft">—</dd></div>
+    <div><dt>点の数</dt><dd id="i-dots">58</dd></div>
+    <div><dt>品質レベル</dt><dd id="i-q">—</dd></div>
+    <div><dt>描画倍率</dt><dd id="i-dpr">—</dd></div>
+    <div><dt>状態</dt><dd id="i-state">—</dd></div>
+    <div><dt>演出</dt><dd id="i-motion">—</dd></div>
+  </dl>
+  <p class="inside-note">画面が止まっているときは描画しません。重いと判断したら、テープの目盛りや残像を自動で減らします。</p>
+</aside>
+
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
