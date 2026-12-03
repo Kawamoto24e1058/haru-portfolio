@@ -1,10 +1,11 @@
 import { type Dot, RANGE_DAYS, dotDate, dotLabel, monthTicks } from './dots';
 import { perf } from './perf';
 
-const INK = '#14161A';
-const SUB = '#5E635F';
-const LINE = '#C9CCC9';
-const ACCENT = '#1F3FD6';
+/** 色は Canvas 要素の CSS 変数から読む（テープの上に描くため、背景に合わせて変えられる） */
+let INK = '#14161A';
+let SUB = '#5E635F';
+let LINE = '#C9CCC9';
+let ACCENT = '#1F3FD6';
 const MONO = 'ui-monospace, Menlo, Consolas, monospace';
 
 interface Placed { dot: Dot; x: number; y: number }
@@ -38,6 +39,9 @@ export class Band {
 
   /** 大きさが変わったときに呼ぶ。描画倍率は品質レベルに合わせて最大2まで */
   resize() {
+    const cs = getComputedStyle(this.canvas);
+    const v = (n: string, d: string) => cs.getPropertyValue(n).trim() || d;
+    INK = v('--dot', INK); SUB = v('--label', SUB); LINE = v('--rule', LINE); ACCENT = v('--head', ACCENT);
     const rect = this.canvas.getBoundingClientRect();
     this.w = Math.round(rect.width);
     this.h = Math.round(rect.height);
@@ -92,7 +96,7 @@ export class Band {
 
     // テープの目盛り（品質が低いときは省く）
     if (perf.quality > 0) {
-      ctx.fillStyle = 'rgba(20,22,26,.07)';
+      ctx.fillStyle = LINE;
       const pitch = 6;
       const start = ((this.pad + off) % pitch) - pitch;
       for (let x = start; x < head; x += pitch) ctx.fillRect(Math.round(x), h - 6, 1, 3);

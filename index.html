@@ -2,10 +2,10 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>%TITLE%</title>
 <meta name="description" content="%DESC%">
-<meta name="theme-color" content="#ECEEEC">
+<meta name="theme-color" content="#14161A">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/zkgn-400.woff2" as="font" type="font/woff2" crossorigin>
@@ -19,43 +19,24 @@
   document.documentElement.classList.add('js');
 </script>
 </head>
-<body data-page="%PAGE%">
+<body data-page="%PAGE%" data-scene="%SCENE%">
 <a class="skip" href="#main">本文へ移動</a>
 
-<header class="hdr">
-  <div class="hdr-in">
-    <a class="brand" href="/" aria-label="川本 晴春のミックステープ（ホーム）"><span class="brand-mark" aria-hidden="true"></span><span class="brand-name">川本 晴春</span></a>
-    <nav class="nav" aria-label="ページの移動"><!--@nav--></nav>
-    <div class="tools">
-      <button type="button" class="tool" id="motion-btn" aria-pressed="false"><span class="tool-led" aria-hidden="true"></span><span class="lg">演出をオフにする</span><span class="sm">演出オフ</span></button>
-      <button type="button" class="tool" id="inside-btn" aria-pressed="false" aria-controls="inside"><span class="tool-led" aria-hidden="true"></span><span class="lg">裏側ビュー</span><span class="sm">裏側</span></button>
-    </div>
-  </div>
-</header>
-
-<main id="main"><!--@main--></main>
-
-<footer class="ftr">
-  <p>© 2026 川本 晴春</p>
-  <p>Font: Zen Kaku Gothic New（<a href="/fonts/OFL.txt">SIL Open Font License 1.1</a>）。このサイトは、外部への通信をしません。</p>
-</footer>
-
-<div class="player" role="region" aria-label="再生バー">
-  <a class="pl-deck" href="/" aria-label="ホームへ">
-    <svg class="mini" viewBox="0 0 56 24" aria-hidden="true">
-      <rect x="0.5" y="0.5" width="55" height="23" rx="3" class="mini-shell"/>
-      <g class="mini-l"><circle cx="17" cy="12" r="5" class="mini-pack"/><g class="mini-hub"><circle cx="17" cy="12" r="2.6"/><path d="M17 9.6v4.8M14.6 12h4.8"/></g></g>
-      <g class="mini-r"><circle cx="39" cy="12" r="9" class="mini-pack"/><g class="mini-hub"><circle cx="39" cy="12" r="2.6"/><path d="M39 9.6v4.8M36.6 12h4.8"/></g></g>
-    </svg>
-  </a>
-  <!--@player-->
+<div class="tools" role="group" aria-label="表示の設定">
+  <button type="button" class="tool" id="motion-btn" aria-pressed="false"><span class="tool-led" aria-hidden="true"></span>演出をオフにする</button>
+  <button type="button" class="tool" id="inside-btn" aria-pressed="false" aria-controls="inside"><span class="tool-led" aria-hidden="true"></span>裏側ビュー</button>
 </div>
+
+<main id="main" class="scene"><!--@main--></main>
+
+<nav class="tabs" aria-label="画面の切り替え"><!--@tabs--></nav>
 
 <aside class="inside" id="inside" aria-labelledby="inside-h" hidden>
   <h2 class="inside-h" id="inside-h">裏側ビュー</h2>
   <dl class="inside-dl">
-    <div><dt>作り</dt><dd>Vite + TypeScript（フレームワークなし）</dd></div>
-    <div><dt>描画方式</dt><dd id="i-renderer">Canvas 2D</dd></div>
+    <div><dt>作り</dt><dd>Vite + TypeScript</dd></div>
+    <div><dt>画面</dt><dd id="i-scene">—</dd></div>
+    <div><dt>描画方式</dt><dd id="i-renderer">—</dd></div>
     <div><dt>FPS</dt><dd id="i-fps">—</dd></div>
     <div><dt>フレーム時間</dt><dd id="i-ft">—</dd></div>
     <div><dt>点の数</dt><dd id="i-dots">58</dd></div>
@@ -64,7 +45,7 @@
     <div><dt>状態</dt><dd id="i-state">—</dd></div>
     <div><dt>演出</dt><dd id="i-motion">—</dd></div>
   </dl>
-  <p class="inside-note">各ページはビルド時にHTMLとして書き出し、JavaScriptは演出と操作だけを担当します。画面が止まっているときは描画しません。重いと判断したら、テープの目盛りや残像を自動で減らします。</p>
+  <p class="inside-note">各画面はビルド時にHTMLとして書き出し、JavaScriptは演出と操作だけを担当します。止まっているときは描画しません。重いと判断したら、テープの目盛りや残像を自動で減らします。</p>
 </aside>
 
 <script type="module" src="/src/main.ts"></script>

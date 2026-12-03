@@ -6,8 +6,8 @@ import { frame, idle, perf } from './perf';
 const AUTO_DELAY = 2500; // 再生前（0〜2.5秒）
 const PLAY_MS = 8000;    // 再生中（約8秒）
 const LAND_MS = 700;     // 着地の表示から、名前を出すまで
-const R_MIN = 14;
-const R_MAX = 36;
+const R_MIN = 13;
+const R_MAX = 34;
 
 type Phase = 'idle' | 'playing' | 'landing' | 'landed';
 
@@ -17,7 +17,7 @@ const ease = (u: number) => (u < ACC ? (u * u) / (2 * ACC) : u - ACC / 2) / (1 -
 const speed = (u: number) => (u < ACC ? u / ACC : 1);
 
 export function initOpening() {
-  const hero = document.querySelector<HTMLElement>('.album')!;
+  const hero = document.getElementById('tape')!;
   const deck = document.getElementById('deck')!;
   const btn = document.getElementById('play-btn') as HTMLButtonElement;
   const btnTxt = btn.querySelector('.play-txt')!;
@@ -64,8 +64,8 @@ export function initOpening() {
     return [rl, rr];
   };
   const rotate = (deg: number) => {
-    hubL.setAttribute('transform', `rotate(${deg.toFixed(1)} 140 101)`);
-    hubR.setAttribute('transform', `rotate(${(deg * 0.82).toFixed(1)} 220 101)`);
+    hubL.setAttribute('transform', `rotate(${deg.toFixed(1)} 140 122)`);
+    hubR.setAttribute('transform', `rotate(${(deg * 0.82).toFixed(1)} 220 122)`);
   };
 
   const setButton = (mode: 'play' | 'skip' | 'replay') => {
