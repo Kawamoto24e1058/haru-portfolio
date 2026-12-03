@@ -17,7 +17,7 @@ const ease = (u: number) => (u < ACC ? (u * u) / (2 * ACC) : u - ACC / 2) / (1 -
 const speed = (u: number) => (u < ACC ? u / ACC : 1);
 
 export function initOpening() {
-  const hero = document.querySelector<HTMLElement>('.hero')!;
+  const hero = document.querySelector<HTMLElement>('.album')!;
   const deck = document.getElementById('deck')!;
   const btn = document.getElementById('play-btn') as HTMLButtonElement;
   const btnTxt = btn.querySelector('.play-txt')!;
@@ -102,6 +102,7 @@ export function initOpening() {
     band.setInteractive(false);
     t0 = performance.now();
     prev = 0;
+    try { sessionStorage.setItem('played', '1'); } catch { /* noop */ }
     lastCount = -1;
     raf = requestAnimationFrame(tick);
   };
@@ -155,7 +156,7 @@ export function initOpening() {
       if (phase !== 'landed') land(false);
       hint.textContent = '演出をオフにしています（静止表示）';
     } else if (phase === 'landed') {
-      hint.textContent = '「もう一度再生」で、制作の流れを再生します';
+      hint.textContent = '「もう一度再生」で、約11か月の制作を8秒で再生します';
     }
   };
   btn.addEventListener('click', (e) => { if (btn.getAttribute('aria-disabled') === 'true') e.stopImmediatePropagation(); }, { capture: true });
@@ -173,6 +174,9 @@ export function initOpening() {
   setReels(0);
   if (isMotionOff()) {
     applyMotion(true);
+  } else if (sessionStorage.getItem('played')) {
+    land(false);
+    hint.textContent = '「もう一度再生」で、約11か月の制作を8秒で再生します';
   } else {
     setPhase('idle');
     setButton('play');

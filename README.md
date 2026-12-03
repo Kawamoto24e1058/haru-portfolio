@@ -10,9 +10,11 @@ npm run dev      # 開発サーバー
 npm run build    # 型チェック + dist/ へ出力（_headers も生成）
 ```
 
-- 作品データ: `src/data/works.json`（`TODO:` で始まる値は画面に［要入力］の目印付きで出る）
+- ページは6つ：`/`（曲目）、`/tracks/shift/`、`/tracks/mogiten/`、`/tracks/hand-chess/`、`/artist/`、`/discography/`
+- 中身: `src/content/data.ts`（`TODO:` で始まる値は画面に［要入力］の目印付きで出る）
+- ページの HTML: `src/content/pages.ts`。ビルド時に `index.html`（共通の枠）へ差し込んで書き出す（`vite.config.ts`）
 - 点のデータ: `src/data/dots.json`（58件。`hidden_names` は名前とリンクを伏せる）
-- 作品カードと58本の一覧は、ビルド時に HTML へ埋め込む（`vite.config.ts`）
+- 作品の画面: `public/shots/`（各作品の公開URL・デモ版から撮影）
 
 ## フォント
 

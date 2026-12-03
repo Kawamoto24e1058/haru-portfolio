@@ -1,11 +1,31 @@
 import './styles/main.css';
+import { Band } from './lib/band';
+import { RANGE_DAYS, buildDots } from './lib/dots';
 import { initOpening } from './lib/opening';
 import { isMotionOff, onMotion, setMotionOff } from './lib/motion';
 import { QUALITY_LABEL, currentFps, initialQuality, onQuality, perf } from './lib/perf';
 
 initialQuality();
-const opening = initOpening();
-onQuality(() => opening.band.resize());
+const page = document.body.dataset.page;
+
+// ---------- カセットの帯：ホームは開幕の演出、全58本のページは静止表示 ----------
+let spin: (deg: number) => void = () => {};
+if (page === 'home') {
+  const opening = initOpening();
+  onQuality(() => opening.band.resize());
+  spin = opening.spin;
+} else if (page === 'discography') {
+  const canvas = document.getElementById('band-canvas') as HTMLCanvasElement;
+  const band = new Band(canvas, document.getElementById('tip')!, buildDots());
+  band.setTime(RANGE_DAYS);
+  band.setInteractive(true);
+  let raf = 0;
+  new ResizeObserver(() => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => band.resize()); }).observe(canvas);
+  document.querySelectorAll('#pack-l').forEach((c) => c.setAttribute('r', '36'));
+  document.querySelectorAll('#pack-r').forEach((c) => c.setAttribute('r', '14'));
+  perf.state = '停止（描画なし）';
+  onQuality(() => band.resize());
+}
 
 // ---------- 演出をオフにする ----------
 const motionBtn = document.getElementById('motion-btn')!;
@@ -13,80 +33,33 @@ const syncMotionBtn = (off: boolean) => motionBtn.setAttribute('aria-pressed', S
 syncMotionBtn(isMotionOff());
 onMotion(syncMotionBtn);
 motionBtn.addEventListener('click', () => setMotionOff(!isMotionOff()));
+// ページの切り替えの動きも、演出オフなら省く
+addEventListener('pageswap', (e) => {
+  const vt = (e as Event & { viewTransition?: { skipTransition(): void } }).viewTransition;
+  if (vt && isMotionOff()) vt.skipTransition();
+});
 
-// ---------- スクロール：リールの回転と大きさ、現在位置 ----------
-const sections = ['top', 'side-a', 'side-b', 'contact'].map((id) => document.getElementById(id)!);
-const navLinks = [...document.querySelectorAll<HTMLAnchorElement>('.nav a')];
-const sideCard = document.querySelector<HTMLElement>('.side-card-in')!;
+// ---------- 再生バー：スクロールに合わせてリールが回り、巻き取り側が太る ----------
 const miniL = document.querySelector('.mini-l .mini-pack')!;
 const miniR = document.querySelector('.mini-r .mini-pack')!;
 const miniHubs = [...document.querySelectorAll('.mini-hub')];
 let ticking = false;
-let lastIdx = -1;
-
 function onScroll() {
   ticking = false;
   const max = document.documentElement.scrollHeight - innerHeight;
   const p = max > 0 ? Math.min(1, Math.max(0, scrollY / max)) : 0;
-  // 進み具合：左が巻き取り、右が送り出し（面積一定）
-  const a = 5 * 5, b = 9.5 * 9.5;
+  const a = 5 * 5, b = 9.5 * 9.5; // 面積一定
   miniL.setAttribute('r', Math.sqrt(a + p * (b - a)).toFixed(2));
   miniR.setAttribute('r', Math.sqrt(b - p * (b - a)).toFixed(2));
   if (!isMotionOff()) {
     const deg = -scrollY * 0.6;
     miniHubs.forEach((h, i) => h.setAttribute('transform', `rotate(${deg.toFixed(1)} ${i ? 39 : 17} 12)`));
-    opening.spin(deg * 0.5);
-  }
-  // 現在の場面
-  let idx = 0;
-  sections.forEach((s, i) => { if (s.getBoundingClientRect().top < innerHeight * 0.45) idx = i; });
-  if (p > 0.995) idx = sections.length - 1;
-  if (idx !== lastIdx) {
-    lastIdx = idx;
-    sideCard.style.transform = `translateY(${-20 * idx}px)`;
-    navLinks.forEach((a) => {
-      if (a.dataset.sec === sections[idx].id) a.setAttribute('aria-current', 'true');
-      else a.removeAttribute('aria-current');
-    });
+    spin(deg * 0.5);
   }
 }
 addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
 addEventListener('resize', () => requestAnimationFrame(onScroll));
 onScroll();
-
-// ---------- 作品カード：画面に入ったら、テープを読み込むように表示 ----------
-const io = new IntersectionObserver((entries) => {
-  for (const e of entries) if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
-}, { rootMargin: '0px 0px -12% 0px' });
-document.querySelectorAll('.track').forEach((t) => io.observe(t));
-
-// ---------- 実物の埋め込み：押したときだけ読み込む ----------
-document.querySelectorAll<HTMLElement>('.pv[data-embed]').forEach((pv) => {
-  const btn = pv.querySelector<HTMLButtonElement>('.pv-load')!;
-  const screen = pv.querySelector<HTMLElement>('.pv-screen')!;
-  const original = btn.innerHTML;
-  btn.addEventListener('click', () => {
-    const existing = screen.querySelector('iframe');
-    if (existing) {
-      existing.remove();
-      btn.innerHTML = original;
-      return;
-    }
-    const f = document.createElement('iframe');
-    f.src = pv.dataset.embed!;
-    f.title = `${pv.dataset.title}（実物）`;
-    f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-pointer-lock');
-    f.setAttribute('referrerpolicy', 'no-referrer');
-    f.loading = 'lazy';
-    screen.append(f);
-    btn.textContent = '実物を閉じる';
-  });
-});
-
-// ---------- 連絡する（メール未設定のあいだは押せない） ----------
-document.querySelectorAll<HTMLElement>('[aria-disabled="true"]').forEach((el) => {
-  if (el.tagName === 'A') el.addEventListener('click', (e) => e.preventDefault());
-});
 
 // ---------- 裏側ビュー ----------
 const insideBtn = document.getElementById('inside-btn')!;
@@ -95,11 +68,13 @@ const $ = (id: string) => document.getElementById(id)!;
 let insideTimer = 0;
 function updateInside() {
   const fps = currentFps();
+  const hasBand = !!document.getElementById('band-canvas');
+  $('i-renderer').textContent = hasBand ? 'Canvas 2D' : 'HTML / CSS のみ（このページは Canvas なし）';
   $('i-fps').textContent = fps ? String(fps) : '0（止まっているので描画なし）';
   $('i-ft').textContent = fps ? `${perf.work.toFixed(2)} ms` : '—';
   $('i-q').textContent = QUALITY_LABEL[perf.quality];
-  $('i-dpr').textContent = `×${perf.dpr}`;
-  $('i-state').textContent = perf.state;
+  $('i-dpr').textContent = hasBand ? `×${perf.dpr}` : '—';
+  $('i-state').textContent = hasBand ? perf.state : '描画なし';
   $('i-motion').textContent = isMotionOff() ? 'オフ' : 'オン';
 }
 insideBtn.addEventListener('click', () => {

@@ -1,35 +1,47 @@
 import { defineConfig, type Plugin } from 'vite';
 import { createHash } from 'node:crypto';
-import { renderDotList, renderSide } from './src/lib/render';
+import { fill, pages } from './src/content/pages';
 
-/** 作品カードと58本の一覧を、ビルド時に HTML へ埋め込む */
-function prerender(): Plugin {
-  let inlineHashes: string[] = [];
+/**
+ * 1つのシェル（index.html）から、6つのページを書き出す。
+ * 開発時は URL に合わせて中身を差し込み、ビルド時は各パスの index.html を出力する。
+ */
+function sitePages(): Plugin {
+  let hashes: string[] = [];
+  const all = () => pages();
+  const pick = (url: string) => {
+    const path = url.split(/[?#]/)[0].replace(/index\.html$/, '');
+    const norm = path.endsWith('/') ? path : path + '/';
+    return all().find((p) => p.path === norm) ?? all()[0];
+  };
   return {
-    name: 'prerender-content',
-    transformIndexHtml: {
-      order: 'pre',
-      handler(html) {
-        const out = html
-          .replace('<!--@side-a-->', renderSide('a'))
-          .replace('<!--@side-b-->', renderSide('b'))
-          .replace('<!--@dotlist-->', renderDotList());
-        inlineHashes = [...out.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
-          (m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`,
-        );
-        return out;
-      },
+    name: 'site-pages',
+    enforce: 'post',
+    transformIndexHtml(html, ctx) {
+      if (ctx.server) return fill(html, pick(ctx.originalUrl ?? ctx.path));
+      return html; // ビルド時は generateBundle でまとめて書き出す
     },
-    generateBundle() {
-      // Cloudflare Pages 用のヘッダー。外部への通信を CSP で止める（iframe の埋め込み先だけ許可）
+    generateBundle(_, bundle) {
+      const shell = bundle['index.html'];
+      if (!shell || shell.type !== 'asset') return;
+      const src = String(shell.source);
+      hashes = [...src.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
+        (m) => `'sha256-${createHash('sha256').update(m[1]).digest('base64')}'`,
+      );
+      for (const p of all()) {
+        const html = fill(src, p);
+        if (p.path === '/') shell.source = html;
+        else this.emitFile({ type: 'asset', fileName: `${p.path.slice(1)}index.html`, source: html });
+      }
+      // Cloudflare Pages 用のヘッダー。外部への通信を CSP で止める
       const csp = [
         "default-src 'self'",
-        `script-src 'self' ${inlineHashes.join(' ')}`,
+        `script-src 'self' ${hashes.join(' ')}`,
         "style-src 'self'",
         "img-src 'self' data:",
         "font-src 'self'",
         "connect-src 'self'",
-        'frame-src https://rakugaki-battle-one.vercel.app https://kaku-shogi.vercel.app',
+        "frame-src 'none'",
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'none'",
@@ -45,6 +57,6 @@ function prerender(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [prerender()],
+  plugins: [sitePages()],
   build: { target: 'es2020', cssCodeSplit: false, modulePreload: { polyfill: false } },
 });
