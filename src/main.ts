@@ -9,38 +9,29 @@ initialQuality();
 const page = document.body.dataset.page;
 const root = document.documentElement;
 
-// ---------- 最初の画面：粒子が「困った」→ 3つの作品 → 「仕組み」と組み変わる ----------
+// ---------- 最初の画面の右側：粒が「困った」→ 3つの作品 → 「仕組み」と自動で組み変わる ----------
+// 作品の場面では、粒が集まりきると本物の画面写真に切り替わる。スクロールは縛らない
 function initHero() {
-  const hero = document.getElementById('hero');
+  const fig = document.getElementById('kx');
   const canvas = document.getElementById('kx-canvas') as HTMLCanvasElement | null;
-  const bar = document.getElementById('kx-bar');
-  if (!hero || !canvas || !bar) return;
-  const caps = [...hero.querySelectorAll<HTMLElement>('.kx-cap')];
-  const makeStatic = () => { hero.classList.add('is-static'); caps.forEach((c) => c.classList.add('on')); };
+  const label = document.getElementById('kx-label');
+  if (!fig || !canvas || !label) return;
+  const dots = [...fig.querySelectorAll<HTMLElement>('.kx-dots i')];
+  const shots = [...fig.querySelectorAll<HTMLImageElement>('.kx-shot')];
+  const setStage = (i: number) => {
+    label.textContent = dots[i]?.dataset.label ?? '';
+    dots.forEach((d, k) => d.classList.toggle('on', k === i));
+  };
+  const makeStatic = () => { fig.classList.add('is-static'); setStage(1); };
   if (isMotionOff() || !Particles.supported(canvas)) { makeStatic(); return; }
 
-  const vw = () => canvas.clientWidth;
-  const vh = () => canvas.clientHeight;
-  const mobile = () => vw() < 760;
-  const word = (): Box => (mobile()
-    ? { x: vw() * 0.04, y: vh() * 0.1, w: vw() * 0.92, h: vh() * 0.42 }
-    : { x: vw() * 0.1, y: vh() * 0.06, w: vw() * 0.8, h: vh() * 0.6 });
-  /** 写真を、決めた枠に縦横比を保って収める */
+  const W = () => canvas.clientWidth;
+  const H = () => canvas.clientHeight;
+  const word = (): Box => ({ x: W() * 0.04, y: H() * 0.12, w: W() * 0.92, h: H() * 0.76 });
   const fit = (iw: number, ih: number) => (): Box => {
-    const area = mobile()
-      ? { x: vw() * 0.06, y: vh() * 0.1, w: vw() * 0.88, h: vh() * 0.46 }
-      : { x: vw() * 0.47, y: vh() * 0.1, w: vw() * 0.46, h: vh() * 0.74 };
-    const k = Math.min(area.w / iw, area.h / ih);
-    return { x: area.x + (area.w - iw * k) / 2, y: area.y + (area.h - ih * k) / 2, w: iw * k, h: ih * k };
+    const k = Math.min(W() / iw, H() / ih);
+    return { x: (W() - iw * k) / 2, y: (H() - ih * k) / 2, w: iw * k, h: ih * k };
   };
-  const shots = [...hero.querySelectorAll<HTMLImageElement>('.kx-shot')];
-  const placeShots = () => shots.forEach((im) => {
-    const b = shapes[Number(im.dataset.i)].box();
-    im.style.setProperty('left', `${b.x}px`);
-    im.style.setProperty('top', `${b.y}px`);
-    im.style.setProperty('width', `${b.w}px`);
-    im.style.setProperty('height', `${b.h}px`);
-  });
   const shapes: Shape[] = [
     { kind: 'text', text: '困った', box: word },
     { kind: 'image', src: '/shots/shift-admin.webp', box: fit(1200, 750) },
@@ -48,61 +39,72 @@ function initHero() {
     { kind: 'image', src: '/shots/handchess.webp', box: fit(1200, 750) },
     { kind: 'text', text: '仕組み', box: word },
   ];
+  const placeShots = () => shots.forEach((im) => {
+    const bx = shapes[Number(im.dataset.i)].box();
+    im.style.setProperty('left', `${bx.x}px`);
+    im.style.setProperty('top', `${bx.y}px`);
+    im.style.setProperty('width', `${bx.w}px`);
+    im.style.setProperty('height', `${bx.h}px`);
+  });
   const low = perf.quality < 2 || (navigator.hardwareConcurrency ?? 8) <= 4;
-  const n = (mobile() ? 9000 : 18000) >> (low ? 1 : 0);
+  const n = (W() < 500 ? 7000 : 12000) >> (low ? 1 : 0);
   const pt = new Particles(canvas, shapes, n);
-  const last = shapes.length - 1;
 
-  let introStart = 0;
+  // 1つの場面：粒が組み変わる 1.5秒 ＋ そのまま見せる時間
+  const MORPH = 1.5;
+  const HOLD = [1.6, 3.2, 3.2, 3.2, 1.8];
+  const total = HOLD.reduce((a, h) => a + MORPH + h, 0);
+  const c01 = (x: number) => Math.min(1, Math.max(0, x));
   let running = false;
   let raf = 0;
-  let current = 0;
-  const progress = () => {
-    const r = hero.getBoundingClientRect();
-    return Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)));
-  };
-  const show = (i: number) => {
-    if (i === current) return;
-    current = i;
-    caps.forEach((c, k) => c.classList.toggle('on', k === i));
-  };
+  let clock = 0; // 止めているあいだは進めない
+  let last = 0;
+  let stage = -1;
   const frameFn = (now: number) => {
-    const time = now / 1000;
-    if (!introStart) introStart = now;
-    const intro = Math.min(1, (now - introStart) / 1900);
-    const p = progress();
-    const seg = p * last;
-    const i = Math.min(Math.floor(seg), last - 1);
-    const f = seg - i;
-    bar.style.setProperty('transform', `scaleY(${p.toFixed(4)})`);
-    let from = i, to = i + 1, t = Math.min(1, Math.max(0, (f - 0.12) / 0.7));
-    if (intro < 1 && p < 0.02) { from = -1; to = 0; t = intro; }
-    pt.draw(from, to, t, time);
-    // 粒が集まりきったら本物の画面をくっきり見せ、離れ始めたら消す
-    const c01 = (x: number) => Math.min(1, Math.max(0, x));
+    if (last) clock += Math.min(0.1, (now - last) / 1000);
+    last = now;
+    // 最初の1回だけ、散らばった状態から「困った」へ
+    let from: number, to: number, t: number;
+    if (clock < MORPH) { from = -1; to = 0; t = clock / MORPH; }
+    else {
+      let x = (clock - MORPH) % total;
+      to = 0;
+      for (;;) {
+        const span = HOLD[to] + MORPH;
+        if (x < span) break;
+        x -= span; to = (to + 1) % HOLD.length;
+      }
+      // x は「to の形を見せ始めてからの時間」。最初の HOLD は止まって見せ、最後の MORPH で次へ
+      from = to;
+      t = 1;
+      if (x >= HOLD[to]) { t = (x - HOLD[to]) / MORPH; to = (to + 1) % HOLD.length; }
+    }
+    pt.draw(from, to, t, now / 1000);
+    const showing = t >= 0.5 ? to : Math.max(0, from);
+    if (showing !== stage) { stage = showing; setStage(stage); }
     shots.forEach((im) => {
       const k = Number(im.dataset.i);
-      const op = to === k ? c01((t - 0.78) / 0.2) : from === k ? 1 - c01(t / 0.12) : 0;
+      const op = from === k && to === k ? 1 : to === k ? c01((t - 0.8) / 0.18) : from === k ? 1 - c01(t / 0.12) : 0;
       im.style.setProperty('opacity', op.toFixed(3));
     });
-    show(f > 0.55 ? i + 1 : i);
     if (running) raf = requestAnimationFrame(frameFn);
   };
-  const start = () => { if (!running) { running = true; raf = requestAnimationFrame(frameFn); } };
+  const start = () => { if (!running && !document.hidden) { running = true; last = 0; raf = requestAnimationFrame(frameFn); } };
   const stop = () => { running = false; cancelAnimationFrame(raf); };
 
-  addEventListener('pointermove', (e) => pt.setMouse(e.clientX, e.clientY), { passive: true });
-  document.addEventListener('pointerleave', () => { pt.mouse = [9, 9]; });
+  canvas.addEventListener('pointermove', (e) => pt.setMouse(e.clientX, e.clientY), { passive: true });
+  canvas.addEventListener('pointerleave', () => { pt.mouse = [9, 9]; });
   let rz = 0;
-  addEventListener('resize', () => { clearTimeout(rz); rz = window.setTimeout(() => pt.resize(), 150); });
+  addEventListener('resize', () => { clearTimeout(rz); rz = window.setTimeout(() => { pt.resize(); placeShots(); }, 150); });
   onMotion((off) => { if (off) { stop(); makeStatic(); } });
+  document.addEventListener('visibilitychange', () => (document.hidden ? stop() : start()));
 
   placeShots();
-  addEventListener('resize', placeShots);
+  setStage(0);
   pt.load().then(() => {
-    hero.classList.add('is-ready');
-    // 画面に見えているあいだだけ描く
-    new IntersectionObserver((en) => (en[0].isIntersecting ? start() : stop())).observe(hero);
+    fig.classList.add('is-ready');
+    let visible = false;
+    new IntersectionObserver((en) => { visible = en[0].isIntersecting; if (visible) start(); else stop(); }).observe(fig);
   });
 }
 
@@ -147,7 +149,15 @@ function startBand(canvas: HTMLCanvasElement, tip: HTMLElement) {
   onQuality(() => band.resize());
 }
 
-if (page === 'home') { initHero(); initBand(); }
+if (page === 'home') {
+  // 左側の情報が先に表示されるよう、粒の準備はページの読み込みが終わり、手が空いてから始める
+  const later = () => {
+    const idle = (window as Window & { requestIdleCallback?: (f: () => void, o?: { timeout: number }) => void }).requestIdleCallback;
+    if (idle) idle(initHero, { timeout: 1500 }); else setTimeout(initHero, 300);
+  };
+  if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true });
+  initBand();
+}
 initPins();
 initReveal();
 

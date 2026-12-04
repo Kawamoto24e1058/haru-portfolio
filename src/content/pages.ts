@@ -4,7 +4,7 @@
  *   /work/<slug>/     作品のケーススタディ（シフトアプリ・模擬店会計・Hand Chess）
  */
 import { buildDots } from '../lib/dots';
-import { type Shot, type Story, type Track, process, profile, site, siteNotes, stories, tracks } from './data';
+import { type Shot, type Story, type Track, pillars, process, profile, site, siteNotes, skills, stories, tracks } from './data';
 
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -53,30 +53,55 @@ function pinnedShot(st: Story, t: Track) {
 // =========================================================
 // トップ
 // =========================================================
-/** 最初の画面。粒子が「困った」→ 3つの作品の画面 → 「仕組み」と組み変わる。文字は HTML でも読める */
+/** 右側で粒が組み変わる順番：困った → 3つの作品 → 仕組み。作品の場面では、集まりきると本物の画面写真に切り替わる */
 const KX = [
-  { k: '川本 晴春 ／ 文系 × 技術', big: ['人の「困った」を、'], sub: 'スクロールすると、粒が組み変わります' },
-  { k: 'CASE 01 ／ アルバイト先で聞いた声', big: ['「時間がかかって不便」'], sub: '→ シフトアプリ。約10人が、約4か月使っている' },
-  { k: 'CASE 02 ／ 文化祭の困りごと', big: ['釣り銭のミスと、', '通らない注文'], sub: '→ 模擬店会計。2店舗・約10人が、3日間使った' },
-  { k: 'CASE 03 ／ 思いつき', big: ['駒をつまめなくても、', 'チェスを'], sub: '→ Hand Chess。LT会の当日に作って、発表した' },
-  { k: '桃山学院大学 経済学部（2028年卒業予定）', big: ['使われる仕組みに。'], sub: '話を聞き、画面を考え、自分で作って運用まで回しています' },
+  { label: '人の「困った」から始めて' },
+  { label: 'CASE 01 シフトアプリ' },
+  { label: 'CASE 02 模擬店会計' },
+  { label: 'CASE 03 Hand Chess' },
+  { label: '使われる仕組みに' },
 ];
-/** 粒が集まりきったところで、本物の画面写真に切り替える */
 const KX_SHOTS = ['/shots/shift-admin.webp', '/shots/mogiten.webp', '/shots/handchess.webp'];
+
+/** 最初の画面：誰で、何ができて、その根拠は何か。粒の動きは右側の脇役 */
 function hero() {
-  return `<section class="kx" id="hero" aria-labelledby="hero-h">
-  <h1 class="vh" id="hero-h">${esc(site.name)} ― 人の「困った」を、使われる仕組みに。</h1>
-  <div class="kx-sticky">
-    <canvas class="kx-canvas" id="kx-canvas" aria-hidden="true"></canvas>
-    ${KX_SHOTS.map((src, i) => `<img class="kx-shot" data-i="${i + 1}" src="${src}" alt="" width="1200" height="750" loading="lazy" decoding="async" aria-hidden="true">`).join('')}
-    <ol class="kx-caps">${KX.map((c, i) => `<li class="kx-cap${i === 0 ? ' on' : ''}" data-i="${i}">
-      <p class="kx-k">${esc(c.k)}</p>
-      <p class="kx-big">${c.big.map((l) => `<span class="kx-line"><span>${esc(l)}</span></span>`).join('')}</p>
-      <p class="kx-sub${i === 0 ? ' kx-hint' : ''}">${esc(c.sub)}</p>
-    </li>`).join('')}</ol>
-    <div class="kx-meter" aria-hidden="true"><span id="kx-bar"></span></div>
+  return `<section class="hero" id="hero" aria-labelledby="hero-h">
+  <div class="hero-in">
+    <div class="hero-info">
+      <p class="hero-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span><span>${esc(site.roles)}</span></p>
+      <h1 class="hero-h" id="hero-h"><span>現場の「困った」を聞いて、</span><span>AIと一緒に、</span><span>使われるまで作りきる。</span></h1>
+      <ul class="pillars">${pillars.map((x) => `<li class="pillar">
+        <p class="pillar-k">${esc(x.key)}<span>${esc(x.title)}</span></p>
+        <p class="pillar-n">${esc(x.num)}</p>
+        <p class="pillar-d">${esc(x.note)}</p>
+      </li>`).join('')}</ul>
+    </div>
+    <figure class="kx" id="kx" aria-hidden="true">
+      <div class="kx-stage">
+        <canvas class="kx-canvas" id="kx-canvas"></canvas>
+        ${KX_SHOTS.map((src, i) => `<img class="kx-shot" data-i="${i + 1}" src="${src}" alt="" width="1200" height="750" loading="lazy" decoding="async">`).join('')}
+      </div>
+      <figcaption class="kx-cap"><span class="kx-dots">${KX.map((k, i) => `<i data-i="${i}" data-label="${esc(k.label)}"></i>`).join('')}</span><span id="kx-label">${esc(KX[0].label)}</span></figcaption>
+    </figure>
   </div>
+  <p class="hero-next"><a href="#work">代表作を見る<span aria-hidden="true">↓</span></a></p>
   ${memo(siteNotes.hero)}
+</section>`;
+}
+
+function can() {
+  return `<section class="sec" id="can" aria-labelledby="can-h">
+  <div class="sec-head reveal">
+    <p class="sec-no">02</p>
+    <h2 class="sec-h" id="can-h">できること</h2>
+    <p class="sec-lead">企画・設計・実装・運用の4つに分けて、どの作品で何をしたかを並べます。</p>
+  </div>
+  <ol class="skills reveal">${skills.map((k) => `<li class="skill">
+    <div class="skill-head"><h3 class="skill-a">${esc(k.area)}</h3><span class="role">${esc(k.role)}</span></div>
+    <p class="skill-what">${esc(k.what)}</p>
+    <dl class="skill-proof">${k.proof.map(([w, d]) => `<div><dt>${esc(w)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>
+  </li>`).join('')}</ol>
+  ${memo(siteNotes.can)}
 </section>`;
 }
 
@@ -116,7 +141,7 @@ function moreWorks() {
   }).join('');
   return `<section class="sec sec-more" id="more" aria-labelledby="more-h">
   <div class="sec-head reveal">
-    <p class="sec-no">02</p>
+    <p class="sec-no">05</p>
     <h2 class="sec-h" id="more-h">ほかにも、作り続けています。</h2>
     <p class="sec-lead">2025年12月から2026年11月までに作った、動く可能性のあるもの<b>58本</b>（公開${pub}本、非公開${dots.length - pub}本）。点1つが1本です。</p>
   </div>
@@ -135,7 +160,7 @@ function how() {
   return `<section class="sec" id="how" aria-labelledby="how-h">
   <div class="sec-head reveal">
     <p class="sec-no">03</p>
-    <h2 class="sec-h" id="how-h">作り方</h2>
+    <h2 class="sec-h" id="how-h">進め方</h2>
     <p class="sec-lead">${esc(process.rule)}</p>
   </div>
   <ol class="steps reveal">${process.steps.map((s) => `<li class="step"><span class="step-no">${s.no}</span><h3 class="step-t">${esc(s.title)}</h3><p>${esc(s.body)}</p></li>`).join('')}</ol>
@@ -149,10 +174,11 @@ function me() {
   return `<section class="sec" id="me" aria-labelledby="me-h">
   <div class="sec-head reveal">
     <p class="sec-no">04</p>
-    <h2 class="sec-h" id="me-h">${esc(profile.headline)}</h2>
+    <h2 class="sec-h" id="me-h">人となり</h2>
+    <p class="sec-lead">${esc(profile.headline)}</p>
   </div>
   <div class="me-grid reveal">
-    <div class="me-body">${profile.body.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
+    <div class="me-body">${profile.body.slice(0, 2).map((p) => `<p>${esc(p)}</p>`).join('')}</div>
     <dl class="me-kv">
       <div><dt>所属</dt><dd>${esc(site.affiliation)}</dd></div>
       <div><dt>周りから</dt><dd>${profile.said.map((x) => `「${esc(x)}」`).join(' ')}と言われます</dd></div>
@@ -167,7 +193,7 @@ function me() {
 function contact() {
   return `<section class="sec sec-contact" id="contact" aria-labelledby="contact-h">
   <div class="reveal">
-    <p class="sec-no">05</p>
+    <p class="sec-no">06</p>
     <h2 class="sec-h" id="contact-h">お話しできるのを、楽しみにしています。</h2>
     <p class="contact-mail">${site.email.startsWith('TODO:') ? text(site.email) : `<a href="mailto:${esc(site.email)}">${esc(site.email)}</a>`}</p>
     <p class="contact-sub">${ext(site.github, 'GitHub')}</p>
@@ -185,15 +211,16 @@ function home(): Page {
 <section class="sec" id="work" aria-labelledby="work-h">
   <div class="sec-head reveal">
     <p class="sec-no">01</p>
-    <h2 class="sec-h" id="work-h">3つの作品</h2>
+    <h2 class="sec-h" id="work-h">代表作</h2>
     <p class="sec-lead">どれも、誰かの困りごとや思いつきから始まり、実際に使われるところまで持っていきました。</p>
   </div>
   <ol class="cards">${stories.map(caseCard).join('')}</ol>
   ${memo(siteNotes.work)}
 </section>
-${moreWorks()}
+${can()}
 ${how()}
 ${me()}
+${moreWorks()}
 ${contact()}`,
   };
 }
@@ -221,7 +248,7 @@ function casePage(st: Story, i: number): Page {
     description: `${t.title}：${t.lead}`,
     main: `<article class="case">
   <header class="case-head">
-    <p class="crumb"><a href="/#work">← 3つの作品</a></p>
+    <p class="crumb"><a href="/#work">← 代表作</a></p>
     <p class="case-no">CASE ${st.no}</p>
     <h1 class="case-h">${esc(t.title)}</h1>
     <p class="case-lead">${esc(t.lead)}</p>
