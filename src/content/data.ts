@@ -106,7 +106,7 @@ export const tracks: Track[] = [
     ],
   },
   {
-    id: 'A3', side: 'A', title: 'テック部公式HP',
+    id: 'A3', side: 'A', slug: 'tech-hp', title: 'テック部公式HP',
     lead: '大学のテック部の公式サイト。チーム開発で、初期設定を除く実装を担当。',
     badges: ['チーム開発'],
     tech: ['Notion連携', 'ISR', 'メモリキャッシュ', '多言語化', 'ダークモード'],
@@ -149,7 +149,7 @@ export const tracks: Track[] = [
     ],
   },
   {
-    id: 'B2', side: 'B', title: 'rakugaki-battle', date: '2026-09-01',
+    id: 'B2', side: 'B', slug: 'rakugaki', title: 'rakugaki-battle', date: '2026-09-01',
     lead: '紙に描いた落書きを取り込んで戦わせるゲーム。',
     badges: ['更新中'], tech: [],
     note: '2026年9月から11月まで、更新を続けている。',
@@ -159,7 +159,7 @@ export const tracks: Track[] = [
     ],
   },
   {
-    id: 'B3', side: 'B', title: 'kaku-shogi', date: '2026-06-16',
+    id: 'B3', side: 'B', slug: 'kaku-shogi', title: 'kaku-shogi', date: '2026-06-16',
     lead: 'TODO:一行説明',
     badges: ['更新中'], tech: [],
     note: '2026年6月から11月まで、更新を続けている。',
@@ -175,7 +175,8 @@ export const tracks: Track[] = [
   },
 ];
 
-export const deepTracks = tracks.filter((t) => t.slug);
+/** ライナーノーツ（4つの段）まで書いた曲 */
+export const deepTracks = tracks.filter((t) => t.sections);
 
 export const profile = {
   headline: '「困った」と「欲しい」を、動くものにする。',
