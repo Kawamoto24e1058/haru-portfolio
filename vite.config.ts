@@ -1,5 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fill, pages } from './src/content/pages';
 
 /**
@@ -33,7 +35,7 @@ function sitePages(): Plugin {
         if (p.path === '/') shell.source = html;
         else this.emitFile({ type: 'asset', fileName: `${p.path.slice(1)}index.html`, source: html });
       }
-      // Cloudflare Pages 用のヘッダー。外部への通信を CSP で止める
+      // Cloudflare Pages 用のヘッダー（_headers）。外部への通信を CSP で止める
       const csp = [
         "default-src 'self'",
         `script-src 'self' ${hashes.join(' ')}`,
@@ -47,6 +49,32 @@ function sitePages(): Plugin {
         "form-action 'none'",
         "frame-ancestors 'none'",
       ].join('; ');
+      // Vercel 用：同じヘッダーを vercel.json に書き出す（Vercel はビルド前にこのファイルを読むため、変わったらコミットする）
+      const common = [
+        { key: 'Content-Security-Policy', value: csp },
+        { key: 'X-Content-Type-Options', value: 'nosniff' },
+        { key: 'Referrer-Policy', value: 'no-referrer' },
+        { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=(), interest-cohort=()' },
+      ];
+      const immutable = [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }];
+      const vercel = {
+        $schema: 'https://openapi.vercel.sh/vercel.json',
+        framework: 'vite',
+        buildCommand: 'npm run build',
+        outputDirectory: 'dist',
+        trailingSlash: true,
+        headers: [
+          { source: '/(.*)', headers: common },
+          { source: '/assets/(.*)', headers: immutable },
+          { source: '/fonts/(.*)', headers: immutable },
+        ],
+      };
+      const vjson = `${JSON.stringify(vercel, null, 2)}\n`;
+      const vpath = resolve(__dirname, 'vercel.json');
+      if (!existsSync(vpath) || readFileSync(vpath, 'utf8') !== vjson) {
+        writeFileSync(vpath, vjson);
+        this.warn('vercel.json を更新しました。コミットしてからデプロイしてください');
+      }
       this.emitFile({
         type: 'asset',
         fileName: '_headers',
