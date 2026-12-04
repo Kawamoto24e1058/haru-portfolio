@@ -5,48 +5,41 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>%TITLE%</title>
 <meta name="description" content="%DESC%">
-<meta name="theme-color" content="#14161A">
+<meta name="theme-color" content="#F5F4F0">
 <meta name="color-scheme" content="light">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="preload" href="/fonts/zkgn-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/zkgn-700.woff2" as="font" type="font/woff2" crossorigin>
 <script>
-  // 初回描画の前に演出の設定を反映する（ちらつき防止）
+  // 初回描画の前に設定を反映する（ちらつき防止）
   try {
     var m = localStorage.getItem('motion');
     var r = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (m === 'off' || (m !== 'on' && r)) document.documentElement.classList.add('motion-off');
+    if (localStorage.getItem('notes') === 'on') document.documentElement.classList.add('notes-on');
   } catch (e) {}
   document.documentElement.classList.add('js');
 </script>
 </head>
-<body data-page="%PAGE%" data-scene="%SCENE%">
+<body data-page="%PAGE%">
 <a class="skip" href="#main">本文へ移動</a>
 
-<div class="tools" role="group" aria-label="表示の設定">
-  <button type="button" class="tool" id="motion-btn" aria-pressed="false"><span class="tool-led" aria-hidden="true"></span>演出をオフにする</button>
-  <button type="button" class="tool" id="inside-btn" aria-pressed="false" aria-controls="inside"><span class="tool-led" aria-hidden="true"></span>裏側ビュー</button>
-</div>
+<header class="top">
+  <a class="top-name" href="/">川本 晴春</a>
+  <nav class="top-nav" aria-label="ページ内の移動">
+    <a href="/#work">作品</a><a href="/#how">作り方</a><a href="/#me">人となり</a><a href="/#contact">連絡先</a>
+  </nav>
+  <div class="top-tools">
+    <button type="button" class="tool tool-notes" id="notes-btn" aria-pressed="false"><span class="tool-led" aria-hidden="true"></span>設計メモ</button>
+    <button type="button" class="tool" id="motion-btn" aria-pressed="false"><span class="tool-led" aria-hidden="true"></span>演出オフ</button>
+  </div>
+</header>
 
-<main id="main" class="scene"><!--@main--></main>
+<main id="main"><!--@main--></main>
 
-<!--@shelf-->
-
-<aside class="inside" id="inside" aria-labelledby="inside-h" hidden>
-  <h2 class="inside-h" id="inside-h">裏側ビュー</h2>
-  <dl class="inside-dl">
-    <div><dt>作り</dt><dd>Vite + TypeScript</dd></div>
-    <div><dt>画面</dt><dd id="i-scene">—</dd></div>
-    <div><dt>描画方式</dt><dd id="i-renderer">—</dd></div>
-    <div><dt>FPS</dt><dd id="i-fps">—</dd></div>
-    <div><dt>フレーム時間</dt><dd id="i-ft">—</dd></div>
-    <div><dt>点の数</dt><dd id="i-dots">58</dd></div>
-    <div><dt>品質レベル</dt><dd id="i-q">—</dd></div>
-    <div><dt>描画倍率</dt><dd id="i-dpr">—</dd></div>
-    <div><dt>状態</dt><dd id="i-state">—</dd></div>
-    <div><dt>演出</dt><dd id="i-motion">—</dd></div>
-  </dl>
-  <p class="inside-note">各画面はビルド時にHTMLとして書き出し、JavaScriptは演出と操作だけを担当します。止まっているときは描画しません。重いと判断したら、テープの目盛りや残像を自動で減らします。</p>
-</aside>
+<footer class="foot">
+  <p>このサイトは、要件書を書いて Claude Code と作りました。外部への通信はしていません。</p>
+  <p>書体：Zen Kaku Gothic New（<a href="/fonts/OFL.txt">SIL Open Font License 1.1</a>）</p>
+</footer>
 
 <script type="module" src="/src/main.ts"></script>
 </body>

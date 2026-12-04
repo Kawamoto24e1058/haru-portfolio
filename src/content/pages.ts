@@ -1,10 +1,10 @@
 /**
- * テープを入れ替えて見るサイト。各画面の HTML をビルド時に作る（vite.config.ts から呼ぶ）。
- *   /            デッキとテープの棚（最初は「58本の記録」が入っていて、自動で再生）
- *   /tapes/<id>/ テープを入れたあとの画面（配信アプリで、そのテープの中身を再生）
+ * 各ページの HTML をビルド時に作る（vite.config.ts から呼ぶ）。
+ *   /                 トップ（きっかけ → 仕組み、3つの作品、ほかの作品、作り方、人となり、連絡先）
+ *   /work/<slug>/     作品のケーススタディ（シフトアプリ・模擬店会計・Hand Chess）
  */
-import { buildDots, dotLabel } from '../lib/dots';
-import { type Track, deepTracks, process, profile, site, tracks } from './data';
+import { buildDots } from '../lib/dots';
+import { type Shot, type Story, type Track, process, profile, site, siteNotes, stories, tracks } from './data';
 
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -20,270 +20,261 @@ const ext = (href: string, label: string, cls = '') =>
 export interface Page {
   path: string;
   slug: string;
-  scene: 'deck' | 'app';
   title: string;
   description: string;
   main: string;
 }
 
-// =========================================================
-// テープの棚（10本）
-// =========================================================
-type Kind = 'log' | 'a' | 'b' | 'me';
-interface Tape { slug: string; id: string; label: string; sub: string; kind: Kind; disabled?: string }
+const workPath = (slug: string) => `/work/${slug}/`;
+const track = (slug: string) => tracks.find((t) => t.slug === slug)!;
 
-const short = (s: string, n = 20) => (s.startsWith('TODO:') ? '' : s.length > n ? s.slice(0, n - 1) + '…' : s);
+/** このサイト自体の設計メモ。右上の「設計メモ」を押したときだけ見える */
+const memo = (s: string) => `<aside class="memo" aria-label="設計メモ"><span class="memo-tag" aria-hidden="true">設計メモ</span>${esc(s)}</aside>`;
 
-export const TAPES: Tape[] = [
-  { slug: 'all', id: '58', label: '58本の記録', sub: '2025.12 – 2026.11', kind: 'log' },
-  ...tracks.map((t): Tape => ({
-    slug: t.slug ?? '', id: t.id, label: t.title, kind: t.side === 'A' ? 'a' : 'b',
-    sub: t.plain ? '掲載許可を確認中' : t.made ? `形になるまで ${t.made}` : short(t.lead),
-    disabled: t.plain ? '依頼主の掲載許可を確認中のため、まだ再生できません' : undefined,
-  })),
-  { slug: 'demo', id: 'ME', label: 'デモテープ', sub: '人となり・スキル', kind: 'me' },
-  { slug: 'rec', id: 'REC', label: '録音の記録', sub: '作り方・AIとの分担', kind: 'me' },
-  { slug: 'letter', id: '♪', label: 'あなたへ', sub: 'お礼と連絡先', kind: 'me' },
-];
-const tapePath = (slug: string) => `/tapes/${slug}/`;
-
-function spine(t: Tape, current = '') {
-  const data = `data-tape="${t.slug}" data-l1="${esc(t.label)}" data-l2="${esc(t.sub)}" data-side="${esc(t.id)}"`;
-  const inner = `<span class="sp-id" aria-hidden="true">${esc(t.id)}</span><span class="sp-t">${esc(t.label)}</span><span class="sp-s">${esc(t.sub)}</span>`;
-  if (t.disabled) return `<li><span class="spine spine-${t.kind} spine-off" title="${esc(t.disabled)}">${inner}<span class="vh">（${esc(t.disabled)}）</span></span></li>`;
-  return `<li><a class="spine spine-${t.kind}" href="${tapePath(t.slug)}" ${data}${current === t.slug ? ' aria-current="page"' : ''}>${inner}</a></li>`;
+function shotImg(s: Shot, cls = '', eager = false) {
+  return `<img class="${cls}" src="${s.src}" alt="${esc(s.alt)}" width="${s.w}" height="${s.h}"${eager ? ' fetchpriority="high"' : ' loading="lazy"'} decoding="async">`;
 }
 
-/** カセットのアートワーク。label を入れ替えると、別のテープになる */
-let artN = 0;
-function cassette(line1: string, line2: string, side: string, live = false) {
-  const id = `cw${artN++}`;
-  const ids = (n: string) => (live ? ` id="${n}"` : '');
-  return `<svg class="cassette" viewBox="0 0 360 228" aria-hidden="true">
-    <defs><clipPath id="${id}"><rect x="92" y="96" width="176" height="52" rx="8"/></clipPath></defs>
-    <rect class="c-shell" x="1.5" y="1.5" width="357" height="225" rx="10"/>
-    <rect class="c-label" x="20" y="16" width="320" height="140" rx="5"/>
-    <rect class="c-stripe" x="20" y="16" width="320" height="20"/>
-    <text class="c-side" x="326" y="31" text-anchor="end"${ids('lbl-side')}>${esc(side)}</text>
-    <text class="c-l1" x="36" y="66"${ids('lbl-1')}>${esc(line1)}</text>
-    <text class="c-l2" x="36" y="90"${ids('lbl-2')}>${esc(line2)}</text>
-    <rect class="c-win" x="92" y="96" width="176" height="52" rx="8"/>
-    <g clip-path="url(#${id})">
-      <circle class="c-pack"${ids('pack-l')} cx="140" cy="122" r="${live ? 13 : 30}"/>
-      <circle class="c-pack"${ids('pack-r')} cx="220" cy="122" r="${live ? 34 : 20}"/>
-    </g>
-    <g class="c-hub"${ids('hub-l')}><circle cx="140" cy="122" r="10"/><path d="M140 113.5v4M140 126.5v4M131.5 122h4M144.5 122h4"/></g>
-    <g class="c-hub"${ids('hub-r')}><circle cx="220" cy="122" r="10"/><path d="M220 113.5v4M220 126.5v4M211.5 122h4M224.5 122h4"/></g>
-    <rect class="c-win-edge" x="92" y="96" width="176" height="52" rx="8"/>
-    <path class="c-bottom" d="M66 226.5 92 178h176l26 48.5"/>
-    <circle class="c-hole" cx="112" cy="204" r="7"/><circle class="c-hole" cx="248" cy="204" r="7"/>
-    <rect class="c-hole" x="150" y="196" width="10" height="10" rx="1.5"/><rect class="c-hole" x="200" y="196" width="10" height="10" rx="1.5"/>
-    <g class="c-screw"><circle cx="24" cy="206" r="5"/><path d="M21 206h6"/></g>
-    <g class="c-screw"><circle cx="336" cy="206" r="5"/><path d="M333 206h6"/></g>
-  </svg>`;
-}
-
-// =========================================================
-// デッキと棚（/）
-// =========================================================
-function deck(): Page {
-  const main = `
-  <section class="deckpage" id="tape" aria-labelledby="deck-h">
-    <h1 class="vh" id="deck-h">${esc(site.name)}のミックステープ。${esc(site.catch)}</h1>
-    <div class="unit deck" id="deck">
-      <span class="screw tl" aria-hidden="true"></span><span class="screw tr" aria-hidden="true"></span>
-      <span class="screw bl" aria-hidden="true"></span><span class="screw br" aria-hidden="true"></span>
-      <div class="deck-plate" aria-hidden="true"><span>HH-58</span><span>CASSETTE DECK</span></div>
-      <div class="slot">
-        <div class="slot-tape" id="slot-tape">
-          ${cassette('思いついたら、まず動くものにする。', `${site.name} ・ 58本の記録`, '58', true)}
-          <p class="sticker" id="landing"><span>約11か月で</span><b>58</b><span>本</span></p>
-        </div>
-      </div>
-      <div class="band" id="band">
-        <canvas id="band-canvas" tabindex="0" role="img" aria-label="テープ。58本の制作物を、作った日の順に並べたもの。左右の矢印キーで1本ずつ選べます。" aria-describedby="band-help"></canvas>
-        <div class="tip" id="tip" aria-live="polite" hidden></div>
-      </div>
-      <p class="band-legend" id="band-help"><span class="legend-dot" aria-hidden="true"></span>点1つ＝1本の制作物。左から右へ、作った日の順。</p>
-      <div class="ctrl">
-        <button type="button" class="play" id="play-btn"><span class="play-ico" aria-hidden="true"></span><span class="play-txt">再生</span></button>
-        <div class="counter" aria-hidden="true"><span class="counter-lbl">COUNT</span><span class="counter-num" id="counter">000</span></div>
-      </div>
-      <p class="ctrl-hint" id="ctrl-hint">押すと、約11か月の制作を8秒で再生します</p>
-      <p class="deck-cap" id="tape-cap">${esc(site.statNote)}</p>
+/** 作品の画面と、その上に重ねる番号付きの設計メモ */
+function pinnedShot(st: Story, t: Track) {
+  const s = t.shots![st.pinShot];
+  return `<figure class="pinned${s.tall ? ' is-tall' : ''}">
+    <div class="pinned-img">
+      ${shotImg(s, '', true)}
+      ${st.pins.map((p, i) => `<span class="pin" data-x="${p.x}" data-y="${p.y}" aria-hidden="true">${i + 1}</span>`).join('')}
     </div>
-
-    <div class="shelf" aria-labelledby="shelf-h">
-      <h2 class="shelf-h" id="shelf-h">テープの棚</h2>
-      <p class="shelf-p">テープを押すと、デッキに入って中身が開きます。</p>
-      <ol class="spines">${TAPES.map((t) => spine(t)).join('')}</ol>
-    </div>
-  </section>`;
-  return { path: '/', slug: 'deck', scene: 'deck', title: site.title, description: `${site.catch}${site.stat}。${site.name}のポートフォリオ。`, main };
+    <figcaption>
+      <p class="pinned-h">画面の設計メモ</p>
+      <ol class="pin-list">${st.pins.map((p) => `<li>${esc(p.text)}</li>`).join('')}</ol>
+    </figcaption>
+  </figure>`;
 }
 
 // =========================================================
-// テープを入れたあと（配信アプリ）
+// トップ
 // =========================================================
-function app(t: Tape, content: string, opts: { kind: string; title?: string; meta?: string; actions?: string } ) {
-  return `
-  <div class="app">
-    <header class="app-bar">
-      <a class="eject" href="/" data-eject><span class="eject-ico" aria-hidden="true">⏏</span>取り出す</a>
-      <p class="app-now"><span class="app-now-l">NOW PLAYING</span><span class="app-now-t">${esc(t.id)} ${esc(t.label)}</span></p>
-    </header>
-    <div class="app-main">
-      <header class="hero">
-        <div class="hero-art">${cassette(t.label, t.sub, t.id)}</div>
-        <div class="hero-txt">
-          <p class="hero-kind">${esc(opts.kind)}</p>
-          <h1 class="hero-h">${esc(opts.title ?? t.label)}</h1>
-          ${opts.meta ?? ''}
-          ${opts.actions ? `<p class="hero-actions">${opts.actions}</p>` : ''}
-        </div>
-      </header>
-      ${content}
-      ${nextTape(t)}
+function hero() {
+  return `<section class="hero" id="hero" aria-labelledby="hero-h">
+  <div class="hero-in">
+    <div class="hero-copy">
+      <p class="hero-bridge">${esc(site.bridge)}</p>
+      <h1 class="hero-h" id="hero-h"><span>人の「困った」を、</span><span>使われる仕組みに。</span></h1>
+      <p class="hero-sub">${esc(site.sub)}</p>
+      <p class="hero-name"><span class="hero-name-n">${esc(site.name)}</span><span class="hero-name-a">${esc(site.affiliation)}</span></p>
     </div>
-  </div>`;
+    <div class="hero-visual" aria-hidden="true">
+      <div class="voice" id="voice">
+        <p class="voice-k">アルバイト先で聞いた声</p>
+        <p class="voice-q">「<em>時間</em>がかかって<em>不便</em>」</p>
+        <p class="voice-c">紙のシフト。締め切りから完成まで約5日。</p>
+      </div>
+      <svg class="link-line" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="M2 2 C 2 40, 30 58, 98 58" pathLength="1"/></svg>
+      <div class="phone">
+        <div class="ph-bar"><span class="ph-dot"></span>サンプル亭 シフト</div>
+        <div class="ph-tabs"><span class="on">シフト表</span><span>希望提出</span><span>管理者</span></div>
+        <div class="ph-cal">${Array.from({ length: 14 }, (_, i) => `<span class="${i === 9 ? 'today' : i % 5 === 3 ? 'off' : ''}">${i + 14}</span>`).join('')}</div>
+        <div class="ph-card ph-row"><span class="ph-k">YOUR SHIFT</span><b>ホール 17:00〜</b></div>
+        <div class="ph-row ph-mem"><span class="ph-av">み</span><span class="ph-av">け</span>今日出勤 2人</div>
+        <div class="ph-row ph-auto"><span class="ph-chip">希望から自動で作成</span><span class="ph-chip">LINEで共有</span></div>
+      </div>
+      <p class="hero-fig">シフトアプリのデモ版をもとにした図</p>
+    </div>
+  </div>
+  <div class="hero-foot">
+    <button type="button" class="replay" id="replay" hidden>もう一度見る</button>
+    <a class="hero-next" href="#work">3つの作品を見る<span aria-hidden="true">↓</span></a>
+  </div>
+  ${memo(siteNotes.hero)}
+</section>`;
 }
 
-function nextTape(t: Tape) {
-  const list = TAPES.filter((x) => !x.disabled);
-  const i = list.findIndex((x) => x.slug === t.slug);
-  const n = list[(i + 1) % list.length];
-  return `<p class="next"><a href="${tapePath(n.slug)}" data-tape="${n.slug}" data-l1="${esc(n.label)}" data-l2="${esc(n.sub)}" data-side="${esc(n.id)}">次のテープ：${esc(n.id)} ${esc(n.label)} ›</a></p>`;
+function caseCard(st: Story) {
+  const t = track(st.slug);
+  const s = t.shots![0];
+  return `<li class="card reveal">
+    <a class="card-a" href="${workPath(st.slug)}">
+      <div class="card-text">
+        <p class="card-no">CASE ${st.no}</p>
+        <p class="card-k">${esc(st.triggerLabel)}</p>
+        <p class="card-q">${esc(st.trigger)}</p>
+        <p class="card-arrow" aria-hidden="true">↓</p>
+        <h3 class="card-t">${esc(t.title)}</h3>
+        <p class="card-lead">${esc(t.lead)}</p>
+        <ul class="badges">${t.badges.map((b) => `<li>${esc(b)}</li>`).join('')}${t.made ? `<li>形になるまで ${esc(t.made)}</li>` : ''}</ul>
+        <span class="card-more">ケーススタディを読む<span aria-hidden="true">→</span></span>
+      </div>
+      <div class="card-img vt-${st.slug}">${shotImg(s)}</div>
+    </a>
+  </li>`;
 }
 
-function linkItem(l: { label: string; href: string; note?: string }) {
-  if (l.href === 'PREPARING')
-    return `<li><span class="link-preparing"><span class="lamp" aria-hidden="true"></span>${esc(l.label)}：準備中（修正中のため、公開までお待ちください）</span></li>`;
-  if (l.href.startsWith('TODO:')) return `<li>${esc(l.label)}：${text(l.href)}</li>`;
-  return `<li>${ext(l.href, esc(l.label))}</li>`;
+function moreWorks() {
+  const dots = buildDots();
+  const pub = dots.filter((d) => d.kind !== 'private').length;
+  const shallow = tracks.filter((t) => !t.sections);
+  const rows = shallow.map((t) => {
+    const links = t.links.map((l) => (l.href === 'PREPARING'
+      ? `<span class="muted">${esc(l.label)}は準備中</span>`
+      : ext(l.href, esc(l.label)))).join('');
+    return `<li class="more-row">
+      <p class="more-t">${esc(t.title)}</p>
+      <p class="more-d">${text(t.lead)}${t.note ? ` ${esc(t.note)}` : ''}</p>
+      ${links ? `<p class="more-l">${links}</p>` : ''}
+    </li>`;
+  }).join('');
+  return `<section class="sec sec-more" id="more" aria-labelledby="more-h">
+  <div class="sec-head reveal">
+    <p class="sec-no">02</p>
+    <h2 class="sec-h" id="more-h">ほかにも、作り続けています。</h2>
+    <p class="sec-lead">2025年12月から2026年11月までに作った、動く可能性のあるもの<b>58本</b>（公開${pub}本、非公開${dots.length - pub}本）。点1つが1本です。</p>
+  </div>
+  <div class="band reveal">
+    <canvas id="band-canvas" tabindex="0" role="img" aria-label="作った日の順に並んだ58本の制作物。2025年12月から2026年11月まで、ほぼ毎月作っている"></canvas>
+    <div class="tip" id="tip" role="status" hidden></div>
+    <p class="band-hint">点にカーソルを重ねる（またはタップ、矢印キー）と、作品名が出ます。非公開のものは名前を伏せています。</p>
+  </div>
+  <ul class="more-list reveal">${rows}</ul>
+  <p class="more-gh reveal">${ext(site.github, 'GitHub ですべて見る')}</p>
+  ${memo(siteNotes.more)}
+</section>`;
 }
 
-function trackTape(tr: Track): Page {
-  const t = TAPES.find((x) => x.slug === tr.slug)!;
-  const playLink = tr.links.find((l) => !l.href.includes('github.com') && l.href.startsWith('http'));
-  const other = tr.links.filter((l) => l !== playLink);
-  const shots = (tr.shots ?? [])
-    .map((s, k) => `<figure class="shot${s.tall ? ' shot-tall' : ''}"><img src="${s.src}" alt="${esc(s.alt)}" width="${s.w}" height="${s.h}" ${k === 0 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async"></figure>`)
-    .join('');
-  const sections = tr.sections ?? [];
-  const content = `
-    ${tr.made ? `<p class="made"><span class="made-l">形になるまで</span><span class="made-v">${esc(tr.made)}</span><span class="made-n">${esc(tr.madeNote ?? '')}</span></p>` : ''}
-    ${shots ? `<div class="shots${(tr.shots ?? []).some((s) => s.tall) ? ' shots-2' : ''}">${shots}</div>` : ''}
-    ${sections.length ? `
-    <nav class="roles" aria-label="観点ごとに読む"><span class="roles-l">観点ごとに読む</span>${sections.map((s) => `<a href="#${s.key}">${esc(s.role)}</a>`).join('')}</nav>
-    <h2 class="sub-h">ライナーノーツ</h2>
-    <div class="liner">${sections.map((s) => `
-      <section class="note" id="${s.key}" aria-labelledby="${s.key}-h">
-        <h3 class="note-h" id="${s.key}-h">${esc(s.title)}<span class="role">${esc(s.role)}</span></h3>
-        ${s.body.map((p) => `<p>${text(p)}</p>`).join('')}
-      </section>`).join('')}
-    </div>` : tr.note ? `<div class="liner"><section class="note"><p>${esc(tr.note)}</p></section></div>` : ''}
-    ${tr.tech.length ? `<h2 class="sub-h" id="tech">クレジット</h2><ul class="chips">${tr.tech.map((x) => `<li>${text(x)}</li>`).join('')}</ul>` : ''}
-    ${other.length ? `<ul class="links">${other.map(linkItem).join('')}</ul>` : ''}`;
-  const badges = tr.badges.length ? `<ul class="badges" aria-label="区分">${tr.badges.map((b) => `<li>${esc(b)}</li>`).join('')}</ul>` : '';
-  const actions = playLink
-    ? `<a class="btn-play" href="${esc(playLink.href)}" target="_blank" rel="noopener noreferrer"><span class="btn-play-ico" aria-hidden="true"></span>実物を開く${NEW_TAB}</a>${playLink.note ? `<span class="play-note">${esc(playLink.note)}</span>` : ''}`
-    : '';
+function how() {
+  return `<section class="sec" id="how" aria-labelledby="how-h">
+  <div class="sec-head reveal">
+    <p class="sec-no">03</p>
+    <h2 class="sec-h" id="how-h">作り方</h2>
+    <p class="sec-lead">${esc(process.rule)}</p>
+  </div>
+  <ol class="steps reveal">${process.steps.map((s) => `<li class="step"><span class="step-no">${s.no}</span><h3 class="step-t">${esc(s.title)}</h3><p>${esc(s.body)}</p></li>`).join('')}</ol>
+  <div class="split reveal">${process.ai.map((g, i) => `<div class="split-col${i ? ' is-me' : ''}"><h3 class="split-h">${esc(g.who)}</h3><ul>${g.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
+  <p class="how-note reveal">${esc(process.tools)} ${esc(process.meta)}</p>
+  ${memo(siteNotes.how)}
+</section>`;
+}
+
+function me() {
+  return `<section class="sec" id="me" aria-labelledby="me-h">
+  <div class="sec-head reveal">
+    <p class="sec-no">04</p>
+    <h2 class="sec-h" id="me-h">${esc(profile.headline)}</h2>
+  </div>
+  <div class="me-grid reveal">
+    <div class="me-body">${profile.body.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
+    <dl class="me-kv">
+      <div><dt>所属</dt><dd>${esc(site.affiliation)}</dd></div>
+      <div><dt>周りから</dt><dd>${profile.said.map((x) => `「${esc(x)}」`).join(' ')}と言われます</dd></div>
+      <div><dt>好きなこと</dt><dd>${profile.likes.map(esc).join('、')}</dd></div>
+      <div><dt>希望職種</dt><dd>PM、プロダクトデザイナー、UI/UXエンジニア、社内SE</dd></div>
+    </dl>
+  </div>
+  ${memo(siteNotes.me)}
+</section>`;
+}
+
+function contact() {
+  return `<section class="sec sec-contact" id="contact" aria-labelledby="contact-h">
+  <div class="reveal">
+    <p class="sec-no">05</p>
+    <h2 class="sec-h" id="contact-h">お話しできるのを、楽しみにしています。</h2>
+    <p class="contact-mail">${site.email.startsWith('TODO:') ? text(site.email) : `<a href="mailto:${esc(site.email)}">${esc(site.email)}</a>`}</p>
+    <p class="contact-sub">${ext(site.github, 'GitHub')}</p>
+  </div>
+  ${memo(siteNotes.contact)}
+</section>`;
+}
+
+function home(): Page {
   return {
-    path: tapePath(t.slug), slug: t.slug, scene: 'app', title: `${tr.id} ${tr.title} ― ${site.name}`, description: tr.lead.startsWith('TODO:') ? tr.title : tr.lead,
-    main: app(t, content, { kind: `${tr.side}面「${tr.side === 'A' ? '使われたもの' : '試したもの'}」・ ${tr.id}`, title: tr.title, meta: `<p class="hero-meta">${text(tr.lead)}</p>${badges}`, actions }),
+    path: '/', slug: 'home',
+    title: site.title,
+    description: `${site.name}（${site.affiliation}）のポートフォリオ。${site.sub}`,
+    main: `${hero()}
+<section class="sec" id="work" aria-labelledby="work-h">
+  <div class="sec-head reveal">
+    <p class="sec-no">01</p>
+    <h2 class="sec-h" id="work-h">3つの作品</h2>
+    <p class="sec-lead">どれも、誰かの困りごとや思いつきから始まり、実際に使われるところまで持っていきました。</p>
+  </div>
+  <ol class="cards">${stories.map(caseCard).join('')}</ol>
+  ${memo(siteNotes.work)}
+</section>
+${moreWorks()}
+${how()}
+${me()}
+${contact()}`,
   };
 }
 
-function allTape(): Page {
-  const t = TAPES[0];
-  const dots = buildDots();
-  const months = new Map<string, typeof dots>();
-  for (const d of dots) months.set(d.date.slice(0, 7), [...(months.get(d.date.slice(0, 7)) ?? []), d]);
-  // リポジトリ名と、テープ（曲）の対応。確認できたものだけ
-  const REPO: Record<string, string> = { 'hand-chess': 'hand-chess', 'rakugaki-battle': 'rakugaki', 'kaku-shogi': 'kaku-shogi' };
-  const toTape = new Map(Object.entries(REPO).map(([repo, slug]) => [repo, tracks.find((x) => x.slug === slug)!]));
-  let n = 0;
-  const groups = [...months.entries()].map(([k, ds]) => {
-    const [y, m] = k.split('-').map(Number);
-    return `<h2 class="side-h">${y}年${m}月<span class="side-n">${ds.length}本</span></h2><ol class="rows">${ds.map((d) => {
-      n++;
-      const label = esc(dotLabel(d));
-      const tr = d.name ? toTape.get(d.name) : undefined;
-      const name = d.url ? ext(d.url, label) : `<span class="muted">${label}</span>`;
-      return `<li class="row"><span class="row-no" aria-hidden="true">${n}</span><span class="row-t">${name}${tr ? ` <a class="row-tag" href="${tapePath(tr.slug!)}">${tr.id} のテープ</a>` : ''}</span><time class="row-time" datetime="${d.date}">${d.date.slice(5).replace('-', '/')}${d.approx ? '頃' : ''}</time></li>`;
-    }).join('')}</ol>`;
-  }).join('');
-  const content = `<p class="app-note">「非公開扱い」は、取引先や依頼主などの許可を確認中のため、名前を伏せています。「頃」の付いた日付は、おおよその作成日です。</p>${groups}`;
-  return { path: tapePath('all'), slug: 'all', scene: 'app', title: `58本の記録 ― ${site.name}`, description: '約11か月で作った58本の一覧。', main: app(t, content, { kind: 'ディスコグラフィ', meta: `<p class="hero-meta">${esc(site.statNote)}</p>` }) };
-}
+// =========================================================
+// ケーススタディ
+// =========================================================
+const STEP_NAMES: Record<string, [string, string]> = {
+  plan: ['01', 'きっかけと判断'],
+  ux: ['02', '画面と体験'],
+  tech: ['03', '仕組み'],
+  ops: ['04', '結果'],
+};
 
-function demoTape(): Page {
-  const t = TAPES.find((x) => x.slug === 'demo')!;
-  const credits = new Map<string, Track[]>();
-  for (const tr of deepTracks) for (const x of tr.tech) credits.set(x, [...(credits.get(x) ?? []), tr]);
-  const content = `
-    <h2 class="sub-h">プロフィール</h2>
-    <div class="bio">${profile.body.map((p) => `<p>${esc(p)}</p>`).join('')}<p>周りからは、${profile.said.map((s) => `<q>${esc(s)}</q>`).join('、')}と言われます。</p></div>
-    <h2 class="sub-h">クレジット（スキル）</h2>
-    <p class="app-note">使った技術と、使った曲のテープです。</p>
-    <ul class="credits">${[...credits.entries()].map(([x, ts]) => `<li><span class="cr-t">${text(x)}</span><span class="cr-in">${ts.map((tr) => `<a href="${tapePath(tr.slug!)}#tech">${tr.id} ${esc(tr.title)}</a>`).join('')}</span></li>`).join('')}</ul>
-    <h2 class="sub-h">よく聴くもの（趣味）</h2>
-    <ul class="chips">${profile.likes.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`;
-  return { path: tapePath('demo'), slug: 'demo', scene: 'app', title: `デモテープ ― ${site.name}`, description: `${site.name}の人となりとスキル。`,
-    main: app(t, content, { kind: 'デモテープ（アーティスト）', title: site.name, meta: `<p class="hero-meta">${esc(site.affiliation)}</p><p class="hero-catch">${esc(profile.headline)}</p>` }) };
-}
-
-function recTape(): Page {
-  const t = TAPES.find((x) => x.slug === 'rec')!;
-  const [ai, me] = process.ai;
-  const content = `
-    <ol class="steps">${process.steps.map((s) => `<li><span class="step-no">STEP ${s.no}</span><h2 class="step-h">${esc(s.title)}</h2><p>${esc(s.body)}</p></li>`).join('')}</ol>
-    <h2 class="sub-h">AIと自分の分担</h2>
-    <div class="channels">
-      <div class="ch"><p class="ch-h"><span class="ch-tag">L</span>${esc(ai.who)}</p><ul>${ai.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-      <div class="ch ch-me"><p class="ch-h"><span class="ch-tag">R</span>${esc(me.who)}</p><ul>${me.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+function casePage(st: Story, i: number): Page {
+  const t = track(st.slug);
+  const next = stories[(i + 1) % stories.length];
+  const nt = track(next.slug);
+  const main = t.links.find((l) => !l.label.startsWith('GitHub'));
+  const others = t.links.filter((l) => l !== main);
+  const extraShots = t.shots!.filter((_, k) => k !== st.pinShot);
+  return {
+    path: workPath(st.slug), slug: st.slug,
+    title: `${t.title} ― ${site.name}`,
+    description: `${t.title}：${t.lead}`,
+    main: `<article class="case">
+  <header class="case-head">
+    <p class="crumb"><a href="/#work">← 3つの作品</a></p>
+    <p class="case-no">CASE ${st.no}</p>
+    <h1 class="case-h">${esc(t.title)}</h1>
+    <p class="case-lead">${esc(t.lead)}</p>
+    <div class="case-trigger">
+      <p class="voice-k">${esc(st.triggerLabel)}</p>
+      <p class="case-q">${esc(st.trigger)}</p>
+      <p class="case-c">${esc(st.context)}</p>
     </div>
-    <p class="app-note">${esc(process.tools)}${esc(process.rule)}</p>
-    <p class="meta-note">${esc(process.meta)}</p>`;
-  return { path: tapePath('rec'), slug: 'rec', scene: 'app', title: `録音の記録 ― ${site.name}`, description: '着想から動くまでの進め方と、AIとの役割分担。',
-    main: app(t, content, { kind: '録音の記録（作り方）', title: '着想から、動くまで', meta: '<p class="hero-meta">思いついてから最初に動くものができるまで、4つの手順で進めます。</p>' }) };
-}
-
-function letterTape(): Page {
-  const t = TAPES.find((x) => x.slug === 'letter')!;
-  const content = `
-    <div class="letter">
-      <p>最後まで聴いてくださり、ありがとうございます。気になる曲があれば、お気軽にご連絡ください。</p>
-      <dl class="kv">
-        <div><dt>メール</dt><dd>${text(site.email)}</dd></div>
-        <div><dt>GitHub</dt><dd>${ext(site.github, 'Kawamoto24e1058')}</dd></div>
-      </dl>
-      <p class="sign">${esc(site.name)}</p>
-    </div>
-    <p class="app-note">Font: Zen Kaku Gothic New（<a href="/fonts/OFL.txt">SIL Open Font License 1.1</a>）。このサイトは、外部への通信をしません。© 2026 ${esc(site.name)}</p>`;
-  return { path: tapePath('letter'), slug: 'letter', scene: 'app', title: `あなたへ ― ${site.name}`, description: 'お礼と連絡先。',
-    main: app(t, content, { kind: '最後のテープ', title: 'このテープを、あなたへ' }) };
+    <dl class="case-meta">
+      ${t.made ? `<div><dt>形になるまで</dt><dd>${esc(t.made)}<small>${esc(t.madeNote ?? '')}</small></dd></div>` : ''}
+      <div><dt>使われ方</dt><dd>${t.badges.map(esc).join('・')}</dd></div>
+      <div><dt>担当</dt><dd>${esc(st.role)}</dd></div>
+    </dl>
+    <p class="case-cta">${main ? ext(main.href, esc(main.label), 'btn') : ''}${main?.note ? `<span class="muted">${esc(main.note)}</span>` : ''}${others.map((l) => ext(l.href, esc(l.label), 'btn btn-ghost')).join('')}</p>
+  </header>
+  <div class="case-shot vt-${st.slug}">${pinnedShot(st, t)}</div>
+  <div class="case-body">
+    ${t.sections!.map((s) => {
+      const [no, name] = STEP_NAMES[s.key];
+      return `<section class="cs reveal" aria-labelledby="cs-${s.key}">
+        <p class="cs-no">${no}</p>
+        <div><h2 class="cs-h" id="cs-${s.key}">${esc(name)}<span class="role">${esc(s.role)}</span></h2>
+        ${s.body.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
+      </section>`;
+    }).join('')}
+    ${extraShots.map((s) => `<figure class="extra reveal">${shotImg(s)}</figure>`).join('')}
+    <section class="cs reveal" aria-labelledby="cs-stack"><p class="cs-no">05</p><div><h2 class="cs-h" id="cs-stack">使った技術</h2><ul class="chips">${t.tech.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></section>
+  </div>
+  <nav class="case-next" aria-label="次の作品">
+    <a href="${workPath(next.slug)}"><span class="muted">次の作品 CASE ${next.no}</span><b>${esc(nt.title)}<span aria-hidden="true"> →</span></b></a>
+  </nav>
+</article>`,
+  };
 }
 
 export function pages(): Page[] {
-  artN = 0;
-  return [
-    deck(), allTape(),
-    ...tracks.filter((x) => x.slug && !x.plain).map(trackTape),
-    demoTape(), recTape(), letterTape(),
-  ];
+  return [home(), ...stories.map(casePage)];
 }
 
 /** シェル（index.html）に、ページの中身を差し込む */
 export function fill(shell: string, p: Page): string {
-  const shelf = p.scene === 'app'
-    ? `<nav class="minishelf" aria-label="テープの棚"><ol class="spines spines-mini">${TAPES.map((t) => spine(t, p.slug)).join('')}</ol></nav>`
-    : '';
   return shell
     .replaceAll('%TITLE%', esc(p.title))
     .replaceAll('%DESC%', esc(p.description))
     .replace('%PAGE%', p.slug)
-    .replace('%SCENE%', p.scene)
-    .replace('<!--@shelf-->', shelf)
     .replace('<!--@main-->', p.main);
 }
+

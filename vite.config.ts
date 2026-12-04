@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { fill, pages } from './src/content/pages';
 
 /**
- * 1つのシェル（index.html）から、6つのページを書き出す。
+ * 1つのシェル（index.html）から、各ページを書き出す。
  * 開発時は URL に合わせて中身を差し込み、ビルド時は各パスの index.html を出力する。
  */
 function sitePages(): Plugin {
