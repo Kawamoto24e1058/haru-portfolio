@@ -1,80 +1,98 @@
 import './styles/main.css';
 import { Band } from './lib/band';
+import { type Box, type Shape, Particles } from './lib/particles';
 import { RANGE_DAYS, buildDots } from './lib/dots';
 import { isMotionOff, onMotion, setMotionOff } from './lib/motion';
-import { initialQuality, onQuality } from './lib/perf';
+import { initialQuality, onQuality, perf } from './lib/perf';
 
 initialQuality();
 const page = document.body.dataset.page;
 const root = document.documentElement;
 
-// ---------- 最初の画面：「声」が、仕組み（アプリの画面）に変わる ----------
-// 動きは Web Animations API で transform と opacity だけを動かす（描画の重さを抑えるため）
+// ---------- 最初の画面：粒子が「困った」→ 3つの作品 → 「仕組み」と組み変わる ----------
 function initHero() {
   const hero = document.getElementById('hero');
-  const voice = document.getElementById('voice');
-  const replay = document.getElementById('replay');
-  if (!hero || !voice || !replay) return;
-  const q = <T extends Element = HTMLElement>(sel: string) => [...hero.querySelectorAll<T & Element>(sel)];
+  const canvas = document.getElementById('kx-canvas') as HTMLCanvasElement | null;
+  const bar = document.getElementById('kx-bar');
+  if (!hero || !canvas || !bar) return;
+  const caps = [...hero.querySelectorAll<HTMLElement>('.kx-cap')];
+  const setDark = () => root.classList.toggle('on-dark', hero.getBoundingClientRect().bottom > 64);
+  setDark();
+  addEventListener('scroll', setDark, { passive: true });
 
-  const DUR = 2800;
-  const OUT = 'cubic-bezier(.2, .8, .2, 1)';
-  let running: Animation[] = [];
+  const makeStatic = () => { hero.classList.add('is-static'); caps.forEach((c) => c.classList.add('on')); setDark(); };
+  if (isMotionOff() || !Particles.supported(canvas)) { makeStatic(); return; }
 
-  const part = (el: Element, kf: Keyframe[], from: number, to: number, easing = OUT) =>
-    running.push(el.animate(kf, { duration: (to - from) * DUR, delay: from * DUR, easing, fill: 'both' }));
+  const vw = () => canvas.clientWidth;
+  const vh = () => canvas.clientHeight;
+  const mobile = () => vw() < 760;
+  const word = (): Box => (mobile()
+    ? { x: vw() * 0.04, y: vh() * 0.1, w: vw() * 0.92, h: vh() * 0.42 }
+    : { x: vw() * 0.1, y: vh() * 0.06, w: vw() * 0.8, h: vh() * 0.6 });
+  /** 写真を、決めた枠に縦横比を保って収める */
+  const fit = (iw: number, ih: number) => (): Box => {
+    const area = mobile()
+      ? { x: vw() * 0.06, y: vh() * 0.1, w: vw() * 0.88, h: vh() * 0.46 }
+      : { x: vw() * 0.47, y: vh() * 0.1, w: vw() * 0.46, h: vh() * 0.74 };
+    const k = Math.min(area.w / iw, area.h / ih);
+    return { x: area.x + (area.w - iw * k) / 2, y: area.y + (area.h - ih * k) / 2, w: iw * k, h: ih * k };
+  };
+  const shapes: Shape[] = [
+    { kind: 'text', text: '困った', box: word },
+    { kind: 'image', src: '/shots/shift-admin.webp', box: fit(1200, 750) },
+    { kind: 'image', src: '/shots/mogiten.webp', box: fit(1200, 750) },
+    { kind: 'image', src: '/shots/handchess.webp', box: fit(1200, 750) },
+    { kind: 'text', text: '仕組み', box: word },
+  ];
+  const low = perf.quality < 2 || (navigator.hardwareConcurrency ?? 8) <= 4;
+  const n = (mobile() ? 9000 : 18000) >> (low ? 1 : 0);
+  const pt = new Particles(canvas, shapes, n);
+  const last = shapes.length - 1;
 
-  function done() {
-    running.forEach((x) => x.cancel());
-    running = [];
-    hero!.dataset.state = 'done';
-    replay!.hidden = isMotionOff();
-    removeEventListener('wheel', done);
-    removeEventListener('keydown', done);
-    removeEventListener('touchmove', done);
-  }
+  let introStart = 0;
+  let running = false;
+  let raf = 0;
+  let current = 0;
+  const progress = () => {
+    const r = hero.getBoundingClientRect();
+    return Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)));
+  };
+  const show = (i: number) => {
+    if (i === current) return;
+    current = i;
+    caps.forEach((c, k) => c.classList.toggle('on', k === i));
+  };
+  const frameFn = (now: number) => {
+    const time = now / 1000;
+    if (!introStart) introStart = now;
+    const intro = Math.min(1, (now - introStart) / 1900);
+    const p = progress();
+    const seg = p * last;
+    const i = Math.min(Math.floor(seg), last - 1);
+    const f = seg - i;
+    bar.style.setProperty('transform', `scaleY(${p.toFixed(4)})`);
+    if (intro < 1 && p < 0.02) {
+      pt.draw(-1, 0, intro, time);
+    } else {
+      pt.draw(i, i + 1, Math.min(1, Math.max(0, (f - 0.12) / 0.7)), time);
+    }
+    show(f > 0.55 ? i + 1 : i);
+    if (running) raf = requestAnimationFrame(frameFn);
+  };
+  const start = () => { if (!running) { running = true; raf = requestAnimationFrame(frameFn); } };
+  const stop = () => { running = false; cancelAnimationFrame(raf); };
 
-  function play() {
-    done();
-    if (isMotionOff()) return;
-    // 「声」の最終位置から、画面の中央までのずれを測る
-    const h = hero!.getBoundingClientRect();
-    const r = voice!.getBoundingClientRect();
-    const vh = Math.min(h.height, innerHeight);
-    const dx = h.left + h.width / 2 - (r.left + r.width / 2);
-    const dy = h.top + vh * 0.45 - (r.top + r.height / 2);
-    const sc = Math.max(1, Math.min(1.9, (Math.min(h.width, 900) * 0.82) / r.width));
-    const far = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px) scale(${sc.toFixed(3)})`;
+  addEventListener('pointermove', (e) => pt.setMouse(e.clientX, e.clientY), { passive: true });
+  document.addEventListener('pointerleave', () => { pt.mouse = [9, 9]; });
+  let rz = 0;
+  addEventListener('resize', () => { clearTimeout(rz); rz = window.setTimeout(() => pt.resize(), 150); });
+  onMotion((off) => { if (off) { stop(); makeStatic(); } });
 
-    hero!.dataset.state = 'playing';
-    replay!.hidden = true;
-    running.push(voice!.animate([
-      { offset: 0, opacity: 0, transform: `translate(${dx.toFixed(1)}px, ${(dy + 14).toFixed(1)}px) scale(${sc.toFixed(3)})`, easing: OUT },
-      { offset: 0.12, opacity: 1, transform: far },
-      { offset: 0.36, opacity: 1, transform: far, easing: 'cubic-bezier(.65, 0, .35, 1)' },
-      { offset: 0.62, opacity: 1, transform: 'none' },
-      { offset: 1, opacity: 1, transform: 'none' },
-    ], { duration: DUR, fill: 'both' }));
-    q('.voice-q em').forEach((em) => part(em, [{ backgroundSize: '0% 100%' }, { backgroundSize: '100% 100%' }], 0.16, 0.3));
-    q('.voice-c').forEach((el) => part(el, [{ opacity: 0 }, { opacity: 1 }], 0.16, 0.3));
-    q('.link-line path').forEach((el) => part(el, [{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], 0.56, 0.72));
-    q('.phone').forEach((el) => part(el, [{ opacity: 0, transform: 'translateY(28px) scale(.94)' }, { opacity: 1, transform: 'none' }], 0.55, 0.76));
-    q('.hero-fig').forEach((el) => part(el, [{ opacity: 0 }, { opacity: 1 }], 0.6, 0.76));
-    q('.ph-row').forEach((el, i) => part(el, [{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 0.62 + i * 0.09, 0.74 + i * 0.09));
-    q('.hero-copy, .hero-foot').forEach((el) => part(el, [{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], 0.7, 0.96));
-    const last = running[running.length - 1];
-    last.finished.then(() => { if (running.includes(last)) done(); }).catch(() => {});
-    // 見終わるのを待たずに読み進めたい人のため、操作したらすぐ完成形に
-    addEventListener('wheel', done, { passive: true });
-    addEventListener('keydown', done);
-    addEventListener('touchmove', done, { passive: true });
-  }
-
-  hero.addEventListener('click', (e) => { if (hero.dataset.state === 'playing' && e.target !== replay) done(); });
-  replay.addEventListener('click', () => setTimeout(play, 0));
-  onMotion((off) => { if (off) done(); });
-  if (!voice.animate) { done(); return; }
-  play();
+  pt.load().then(() => {
+    hero.classList.add('is-ready');
+    // 画面に見えているあいだだけ描く
+    new IntersectionObserver((en) => (en[0].isIntersecting ? start() : stop())).observe(hero);
+  });
 }
 
 // ---------- 作品の画面に、設計メモの番号を置く ----------

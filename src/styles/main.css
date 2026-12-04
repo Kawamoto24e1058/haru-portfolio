@@ -82,80 +82,48 @@ mark.todo { background: repeating-linear-gradient(-45deg, #FFF3B0 0 6px, #FFE873
 .memo-tag { display: block; font: 700 11px var(--mono); letter-spacing: .14em; margin-bottom: 2px; }
 @keyframes memo-in { from { opacity: 0; transform: translateY(6px); } }
 
-/* ---------- 最初の画面：声 → 仕組み ---------- */
-.hero {
-  position: relative; min-height: calc(100svh - 60px); display: flex; flex-direction: column;
-  justify-content: center; padding: 40px 0 28px; overflow: clip;
+/* ---------- 最初の画面：粒子が、言葉と作品のあいだを組み変わる ---------- */
+.kx { position: relative; height: 520vh; margin-top: -60px; background: #0A0A0B; color: #F4F3EE; }
+.kx-sticky { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.kx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.kx-caps { position: absolute; inset: 0; pointer-events: none; }
+.kx-cap { position: absolute; left: max(24px, (100% - 1160px) / 2); bottom: 10vh; width: min(44%, 620px); }
+.kx-k { font: 700 12px var(--mono); letter-spacing: .14em; color: #A3A199; opacity: 0; transition: opacity .5s; }
+.kx-big { margin-top: 10px; font-size: clamp(28px, 3.7vw, 56px); font-weight: 700; line-height: 1.22; letter-spacing: .01em; }
+.kx-line { display: block; overflow: hidden; padding-bottom: .06em; }
+.kx-line > span { display: inline-block; transform: translateY(108%); transition: transform .8s var(--ease); }
+.kx-line + .kx-line > span { transition-delay: .07s; }
+.kx-sub { margin-top: 14px; font-size: 15px; color: #C9C7BF; opacity: 0; transform: translateY(8px); transition: opacity .6s .15s, transform .6s .15s var(--ease); }
+.kx-cap.on .kx-k, .kx-cap.on .kx-sub { opacity: 1; transform: none; }
+.kx-cap.on .kx-line > span { transform: none; }
+.kx-meter { position: absolute; right: 16px; top: 50%; width: 2px; height: 28vh; transform: translateY(-50%); background: rgba(244, 243, 238, .16); }
+.kx-meter span { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #F4F3EE; transform-origin: top; transform: scaleY(0); }
+.kx .memo { position: absolute; left: 0; right: 0; bottom: 24px; z-index: 3; }
+@media (max-width: 760px) {
+  .kx { margin-top: -56px; }
+  .kx-cap { left: 20px; right: 20px; width: auto; bottom: 7vh; }
+  .kx-big { font-size: clamp(28px, 8.4vw, 40px); }
+  .kx-sub { font-size: 14px; }
+  .kx-meter { right: 12px; }
 }
-.js:not(.motion-off) .hero:not([data-state]) :is(.voice, .phone, .hero-fig, .hero-copy, .hero-foot) { opacity: 0; }
-.hero-in {
-  width: var(--wrap); margin: 0 auto; display: grid; gap: 56px;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center;
-}
-.hero-bridge { display: inline-block; font: 700 13px var(--mono); letter-spacing: .2em; color: var(--accent); margin-bottom: 18px; }
-.hero-h { font-size: clamp(30px, 4.1vw, 60px); line-height: 1.32; letter-spacing: .01em; font-weight: 700; }
-.hero-h span { display: block; white-space: nowrap; }
-.hero-sub { margin-top: 24px; max-width: 30em; color: var(--sub); font-size: 17px; }
-.hero-name { margin-top: 28px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
-.hero-name-n { font-weight: 700; font-size: 18px; letter-spacing: .12em; }
-.hero-name-a { color: var(--sub); font-size: 14px; }
+/* WebGL が使えない・演出オフ：粒子なしで、言葉を順に並べる */
+:is(.kx.is-static, html:not(.js) .kx) { height: auto; margin-top: -60px; padding: 120px 0 80px; }
+:is(.kx.is-static, html:not(.js) .kx) .kx-sticky { position: static; height: auto; overflow: visible; }
+:is(.kx.is-static, html:not(.js) .kx) :is(.kx-canvas, .kx-meter) { display: none; }
+:is(.kx.is-static, html:not(.js) .kx) .kx-caps { position: static; width: var(--wrap); margin: 0 auto; display: grid; gap: 56px; }
+:is(.kx.is-static, html:not(.js) .kx) .kx-cap { position: static; width: auto; }
+:is(.kx.is-static, html:not(.js) .kx) .kx-k, .kx.is-static .kx-sub { opacity: 1; transform: none; }
+:is(.kx.is-static, html:not(.js) .kx) .kx-line > span { transform: none; }
+:is(.kx.is-static, html:not(.js) .kx) .memo { position: static; margin-top: 40px; }
+/* JavaScript が動く前：最初の言葉だけ見せる */
+.js .kx:not(.is-static):not(.is-ready) .kx-cap.on .kx-line > span { transform: none; }
 
-.hero-visual { position: relative; min-height: 460px; }
-.voice {
-  position: absolute; left: 0; top: 0; z-index: 2; width: min(360px, 88%);
-  padding: 18px 22px; background: var(--paper); border-radius: 14px; box-shadow: var(--shadow);
-  transform-origin: center;
-}
-.voice-k { font-size: 12px; color: var(--sub); letter-spacing: .08em; }
-.voice-q { font-size: 26px; font-weight: 700; line-height: 1.5; margin-top: 2px; }
-.voice-q em {
-  font-style: normal;
-  background: linear-gradient(transparent 62%, rgba(31, 63, 214, .22) 62%) no-repeat;
-  background-size: 100% 100%;
-}
-.voice-c { font-size: 13px; color: var(--sub); margin-top: 4px; }
-.link-line { position: absolute; left: 36px; top: 140px; width: calc(100% - 290px); height: 140px; overflow: visible; }
-.link-line path { fill: none; stroke: var(--accent); stroke-width: .9; stroke-dasharray: 1; stroke-dashoffset: 0; }
-.phone {
-  position: absolute; right: 6px; top: 120px; width: 252px; padding: 14px 12px 16px;
-  background: var(--paper); border-radius: 30px; box-shadow: var(--shadow), 0 0 0 6px #ECEAE4;
-  font-size: 12px; line-height: 1.5;
-}
-.ph-bar { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; padding: 2px 4px 10px; }
-.ph-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
-.ph-tabs { display: grid; grid-template-columns: repeat(3, 1fr); background: #F0F1F4; border-radius: 999px; padding: 3px; font-size: 11px; text-align: center; color: #5A5F6B; }
-.ph-tabs span { padding: 4px 0; border-radius: 999px; }
-.ph-tabs .on { background: #fff; color: var(--ink); font-weight: 700; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
-.ph-cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 12px 2px 10px; text-align: center; font: 11px var(--mono); }
-.ph-cal span { padding: 3px 0; border-radius: 6px; background: #F4F5F7; }
-.ph-cal .off { color: #676D78; background: transparent; }
-.ph-cal .today { background: var(--accent); color: #fff; font-weight: 700; }
-.ph-card { padding: 10px 12px; border-radius: 12px; border: 1px solid #ECEEF2; }
-.ph-k { display: block; font: 700 9px var(--mono); letter-spacing: .12em; color: #5F6570; }
-.ph-card b { font-size: 15px; }
-.ph-mem { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding: 0 4px; color: #5A5F6B; }
-.ph-av { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: #E8EDFF; color: var(--accent); font-size: 10px; font-weight: 700; }
-.ph-av + .ph-av { margin-left: -8px; margin-right: 4px; box-shadow: 0 0 0 2px #fff; }
-.ph-auto { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.ph-chip { padding: 3px 8px; border-radius: 999px; background: #EEF1FF; color: #1A36B8; font-size: 10.5px; font-weight: 700; }
-.hero-fig { position: absolute; right: 6px; top: 410px; width: 252px; margin: 0; font-size: 11px; color: var(--sub); text-align: center; }
-
-.hero-foot { width: var(--wrap); margin: 40px auto 0; display: flex; align-items: center; gap: 16px; }
-.hero-next { display: inline-flex; gap: 8px; align-items: center; font-weight: 700; text-decoration: none; padding: 10px 0; }
-.hero-next span { display: inline-block; animation: nudge 1.8s var(--ease) infinite; }
-@keyframes nudge { 50% { transform: translateY(4px); } }
-.replay { border: 0; background: none; padding: 10px 0; color: var(--sub); font-size: 14px; text-decoration: underline; text-underline-offset: .2em; cursor: pointer; }
-
-@media (max-width: 900px) {
-  .hero { padding-top: 24px; }
-  .hero-in { grid-template-columns: 1fr; gap: 36px; }
-  .hero-visual { max-width: 460px; min-height: 470px; }
-  .voice { width: min(320px, 92%); }
-  .voice-q { font-size: 22px; }
-  .phone { width: 220px; top: 150px; }
-  .link-line { left: 24px; top: 140px; width: calc(100% - 250px); height: 190px; }
-  .hero-fig { width: 220px; top: 432px; }
-}
+/* 暗い画面の上では、上の帯も暗く */
+.on-dark .top { background: transparent; backdrop-filter: none; -webkit-backdrop-filter: none; color: #F4F3EE; }
+.on-dark .top-nav a { color: #C9C7BF; }
+.on-dark .top-nav a:hover { color: #fff; }
+.on-dark .tool { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.22); color: #F4F3EE; }
+.top { transition: background .3s, color .3s; }
 
 /* ---------- 各ブロック ---------- */
 .sec { padding: 120px 0 0; content-visibility: auto; contain-intrinsic-size: auto 1000px; }
@@ -350,3 +318,4 @@ mark.todo { background: repeating-linear-gradient(-45deg, #FFF3B0 0 6px, #FFE873
 /* ---------- 演出オフ ---------- */
 .motion-off *, .motion-off *::before, .motion-off *::after { animation: none !important; transition: none !important; }
 .motion-off .card-a:hover, .motion-off .btn:hover { transform: none; }
+:is(.kx.is-static, html:not(.js) .kx) .kx-hint { display: none; }

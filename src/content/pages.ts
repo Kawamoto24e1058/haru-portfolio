@@ -53,36 +53,25 @@ function pinnedShot(st: Story, t: Track) {
 // =========================================================
 // トップ
 // =========================================================
+/** 最初の画面。粒子が「困った」→ 3つの作品の画面 → 「仕組み」と組み変わる。文字は HTML でも読める */
+const KX = [
+  { k: '川本 晴春 ／ 文系 × 技術', big: ['人の「困った」を、'], sub: 'スクロールすると、粒が組み変わります' },
+  { k: 'CASE 01 ／ アルバイト先で聞いた声', big: ['「時間がかかって不便」'], sub: '→ シフトアプリ。約10人が、約4か月使っている' },
+  { k: 'CASE 02 ／ 文化祭の困りごと', big: ['釣り銭のミスと、', '通らない注文'], sub: '→ 模擬店会計。2店舗・約10人が、3日間使った' },
+  { k: 'CASE 03 ／ 思いつき', big: ['駒をつまめなくても、', 'チェスを'], sub: '→ Hand Chess。LT会の当日に作って、発表した' },
+  { k: '桃山学院大学 経済学部（2028年卒業予定）', big: ['使われる仕組みに。'], sub: '話を聞き、画面を考え、自分で作って運用まで回しています' },
+];
 function hero() {
-  return `<section class="hero" id="hero" aria-labelledby="hero-h">
-  <div class="hero-in">
-    <div class="hero-copy">
-      <p class="hero-bridge">${esc(site.bridge)}</p>
-      <h1 class="hero-h" id="hero-h"><span>人の「困った」を、</span><span>使われる仕組みに。</span></h1>
-      <p class="hero-sub">${esc(site.sub)}</p>
-      <p class="hero-name"><span class="hero-name-n">${esc(site.name)}</span><span class="hero-name-a">${esc(site.affiliation)}</span></p>
-    </div>
-    <div class="hero-visual" aria-hidden="true">
-      <div class="voice" id="voice">
-        <p class="voice-k">アルバイト先で聞いた声</p>
-        <p class="voice-q">「<em>時間</em>がかかって<em>不便</em>」</p>
-        <p class="voice-c">紙のシフト。締め切りから完成まで約5日。</p>
-      </div>
-      <svg class="link-line" viewBox="0 0 100 60" preserveAspectRatio="none"><path d="M2 2 C 2 40, 30 58, 98 58" pathLength="1"/></svg>
-      <div class="phone">
-        <div class="ph-bar"><span class="ph-dot"></span>サンプル亭 シフト</div>
-        <div class="ph-tabs"><span class="on">シフト表</span><span>希望提出</span><span>管理者</span></div>
-        <div class="ph-cal">${Array.from({ length: 14 }, (_, i) => `<span class="${i === 9 ? 'today' : i % 5 === 3 ? 'off' : ''}">${i + 14}</span>`).join('')}</div>
-        <div class="ph-card ph-row"><span class="ph-k">YOUR SHIFT</span><b>ホール 17:00〜</b></div>
-        <div class="ph-row ph-mem"><span class="ph-av">み</span><span class="ph-av">け</span>今日出勤 2人</div>
-        <div class="ph-row ph-auto"><span class="ph-chip">希望から自動で作成</span><span class="ph-chip">LINEで共有</span></div>
-      </div>
-      <p class="hero-fig">シフトアプリのデモ版をもとにした図</p>
-    </div>
-  </div>
-  <div class="hero-foot">
-    <button type="button" class="replay" id="replay" hidden>もう一度見る</button>
-    <a class="hero-next" href="#work">3つの作品を見る<span aria-hidden="true">↓</span></a>
+  return `<section class="kx" id="hero" aria-labelledby="hero-h">
+  <h1 class="vh" id="hero-h">${esc(site.name)} ― 人の「困った」を、使われる仕組みに。</h1>
+  <div class="kx-sticky">
+    <canvas class="kx-canvas" id="kx-canvas" aria-hidden="true"></canvas>
+    <ol class="kx-caps">${KX.map((c, i) => `<li class="kx-cap${i === 0 ? ' on' : ''}" data-i="${i}">
+      <p class="kx-k">${esc(c.k)}</p>
+      <p class="kx-big">${c.big.map((l) => `<span class="kx-line"><span>${esc(l)}</span></span>`).join('')}</p>
+      <p class="kx-sub${i === 0 ? ' kx-hint' : ''}">${esc(c.sub)}</p>
+    </li>`).join('')}</ol>
+    <div class="kx-meter" aria-hidden="true"><span id="kx-bar"></span></div>
   </div>
   ${memo(siteNotes.hero)}
 </section>`;
