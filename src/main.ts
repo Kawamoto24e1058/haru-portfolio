@@ -16,11 +16,7 @@ function initHero() {
   const bar = document.getElementById('kx-bar');
   if (!hero || !canvas || !bar) return;
   const caps = [...hero.querySelectorAll<HTMLElement>('.kx-cap')];
-  const setDark = () => root.classList.toggle('on-dark', hero.getBoundingClientRect().bottom > 64);
-  setDark();
-  addEventListener('scroll', setDark, { passive: true });
-
-  const makeStatic = () => { hero.classList.add('is-static'); caps.forEach((c) => c.classList.add('on')); setDark(); };
+  const makeStatic = () => { hero.classList.add('is-static'); caps.forEach((c) => c.classList.add('on')); };
   if (isMotionOff() || !Particles.supported(canvas)) { makeStatic(); return; }
 
   const vw = () => canvas.clientWidth;
@@ -37,6 +33,14 @@ function initHero() {
     const k = Math.min(area.w / iw, area.h / ih);
     return { x: area.x + (area.w - iw * k) / 2, y: area.y + (area.h - ih * k) / 2, w: iw * k, h: ih * k };
   };
+  const shots = [...hero.querySelectorAll<HTMLImageElement>('.kx-shot')];
+  const placeShots = () => shots.forEach((im) => {
+    const b = shapes[Number(im.dataset.i)].box();
+    im.style.setProperty('left', `${b.x}px`);
+    im.style.setProperty('top', `${b.y}px`);
+    im.style.setProperty('width', `${b.w}px`);
+    im.style.setProperty('height', `${b.h}px`);
+  });
   const shapes: Shape[] = [
     { kind: 'text', text: '困った', box: word },
     { kind: 'image', src: '/shots/shift-admin.webp', box: fit(1200, 750) },
@@ -71,11 +75,16 @@ function initHero() {
     const i = Math.min(Math.floor(seg), last - 1);
     const f = seg - i;
     bar.style.setProperty('transform', `scaleY(${p.toFixed(4)})`);
-    if (intro < 1 && p < 0.02) {
-      pt.draw(-1, 0, intro, time);
-    } else {
-      pt.draw(i, i + 1, Math.min(1, Math.max(0, (f - 0.12) / 0.7)), time);
-    }
+    let from = i, to = i + 1, t = Math.min(1, Math.max(0, (f - 0.12) / 0.7));
+    if (intro < 1 && p < 0.02) { from = -1; to = 0; t = intro; }
+    pt.draw(from, to, t, time);
+    // 粒が集まりきったら本物の画面をくっきり見せ、離れ始めたら消す
+    const c01 = (x: number) => Math.min(1, Math.max(0, x));
+    shots.forEach((im) => {
+      const k = Number(im.dataset.i);
+      const op = to === k ? c01((t - 0.78) / 0.2) : from === k ? 1 - c01(t / 0.12) : 0;
+      im.style.setProperty('opacity', op.toFixed(3));
+    });
     show(f > 0.55 ? i + 1 : i);
     if (running) raf = requestAnimationFrame(frameFn);
   };
@@ -88,6 +97,8 @@ function initHero() {
   addEventListener('resize', () => { clearTimeout(rz); rz = window.setTimeout(() => pt.resize(), 150); });
   onMotion((off) => { if (off) { stop(); makeStatic(); } });
 
+  placeShots();
+  addEventListener('resize', placeShots);
   pt.load().then(() => {
     hero.classList.add('is-ready');
     // 画面に見えているあいだだけ描く

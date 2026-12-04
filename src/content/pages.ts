@@ -61,11 +61,14 @@ const KX = [
   { k: 'CASE 03 ／ 思いつき', big: ['駒をつまめなくても、', 'チェスを'], sub: '→ Hand Chess。LT会の当日に作って、発表した' },
   { k: '桃山学院大学 経済学部（2028年卒業予定）', big: ['使われる仕組みに。'], sub: '話を聞き、画面を考え、自分で作って運用まで回しています' },
 ];
+/** 粒が集まりきったところで、本物の画面写真に切り替える */
+const KX_SHOTS = ['/shots/shift-admin.webp', '/shots/mogiten.webp', '/shots/handchess.webp'];
 function hero() {
   return `<section class="kx" id="hero" aria-labelledby="hero-h">
   <h1 class="vh" id="hero-h">${esc(site.name)} ― 人の「困った」を、使われる仕組みに。</h1>
   <div class="kx-sticky">
     <canvas class="kx-canvas" id="kx-canvas" aria-hidden="true"></canvas>
+    ${KX_SHOTS.map((src, i) => `<img class="kx-shot" data-i="${i + 1}" src="${src}" alt="" width="1200" height="750" loading="lazy" decoding="async" aria-hidden="true">`).join('')}
     <ol class="kx-caps">${KX.map((c, i) => `<li class="kx-cap${i === 0 ? ' on' : ''}" data-i="${i}">
       <p class="kx-k">${esc(c.k)}</p>
       <p class="kx-big">${c.big.map((l) => `<span class="kx-line"><span>${esc(l)}</span></span>`).join('')}</p>
