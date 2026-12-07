@@ -2,9 +2,9 @@
  * 試作：ポートフォリオ全体を、映画館に見立てる。「次へ」でめくるスライドにはしない。
  *   入口の入場券 ＝ 自己紹介（誰か・何ができるか・根拠の数字）。半券をもぎって入場する
  *   映写室       ＝ 棚のフィルム缶58本が制作量。机の缶3本が代表作。缶を映写機に掛けると上映が始まる
- *   スクリーン   ＝ 近づくと、映写された仮想デスクトップになる。作品・自己紹介・棚・次回作をウィンドウで開き、
- *                  つかんで動かし、重ねて見られる（順番に送るスライドにはしない）
- *   客席         ＝ 使ってくれた人。作品のウィンドウを前に出すと、使った人の数だけ灯り、確認できた声だけを出す
+ *   スクリーン   ＝ ふだんは客席から、映画として流れる（字幕・ゆっくり動くカメラ・場面転換）。
+ *                  触れると止まってスクリーンに近づき、場面を「光のコマ」として引き出して並べられる
+ *   客席         ＝ 使ってくれた人。物語の終わり（その後・分担）で、使った人の数だけ灯り、確認できた声だけを出す
  *   空のリール   ＝ 次回作（連絡先）。エンドロールは置かず「つづく」で締める
  * 架空の館名は付けない。実在の映画・映画館のロゴやポスターも使わない。
  */
@@ -124,82 +124,50 @@ function booth() {
 </section>`;
 }
 
-
-const winBar = (id: string, title: string) =>
-  `<header class="win-bar"><h3 class="win-h" id="w-${id}-h" tabindex="-1">${title}</h3><button type="button" class="win-x" aria-label="${title}を閉じる"><span aria-hidden="true">×</span></button></header>`;
-const win = (id: string, title: string, body: string, attrs = '') =>
-  `<section class="win win-${id.startsWith('w') ? 'work' : id}" data-win="${id}" role="dialog" aria-labelledby="w-${id}-h"${attrs} hidden>${winBar(id, title)}<div class="win-body">${body}</div></section>`;
-
-/** 作品のウィンドウ：1枚の書類として、きっかけから分担までを並べる（めくらない） */
-function workWin(f: Film) {
+/** 1本の映画：場面（シーン）を順に映す。dur は秒。lit がある場面で客席が灯る */
+function film(f: Film, i: number) {
   const t = track(f.slug);
+  const img = (k: number | undefined, n: number) => {
+    if (k === undefined) return '';
+    const s = t.shots![k];
+    return `<img class="kb kb-${n % 4}${s.tall ? ' is-tall' : ''}" src="${s.src}" alt="${esc(s.alt)}" width="${s.w}" height="${s.h}" loading="lazy" decoding="async">`;
+  };
   const main = t.links.find((l) => !l.label.startsWith('GitHub'));
-  const body = `<div class="wk">
-  <div class="wk-head">
-    <p class="rk">上映作品 ${f.no}</p>
-    <p class="wk-tag">${esc(f.tagline)}</p>
-    <p class="wk-lead">${esc(t.lead)}</p>
-    <p class="wk-badges">${t.badges.map((b) => `<span>${esc(b)}</span>`).join('')}</p>
-  </div>
-  <div class="wk-shots">${(t.shots ?? []).map((s, i) => `<button type="button" class="wk-shot${s.tall ? ' is-tall' : ''}" data-img="${s.src}" data-w="${s.w}" data-h="${s.h}" data-alt="${esc(s.alt)}" data-title="${esc(t.title)}（画面${i + 1}）"><img src="${s.src}" alt="${esc(s.alt)}" width="${s.w}" height="${s.h}" loading="lazy" decoding="async"><span>拡大して別のウィンドウで開く</span></button>`).join('')}</div>
-  <dl class="wk-story">${f.cuts.map((c) => `<div><dt>${esc(c.act.split('　')[1] ?? c.act)}</dt><dd>${esc(c.line)}</dd></div>`).join('')}</dl>
-  <div class="split2">
-    <div><p class="split2-h">自分がやったこと</p><ul>${f.me.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-    <div><p class="split2-h">AIに任せたこと</p><ul>${f.ai.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-  </div>
-  <p class="split2-tech">使った技術　${t.tech.map(esc).join('・')}</p>
-  <p class="reel-links">${main ? `<a href="${esc(main.href)}" target="_blank" rel="noopener noreferrer">${esc(main.label)}<span aria-hidden="true"> ↗</span>${NEW_TAB}</a>` : ''}<a href="/work/${f.slug}/">詳しく読む</a></p>
-</div>
-<template class="say"><b>${esc(f.aud.note)}</b>${f.aud.quote ? `<span>「${esc(f.aud.quote)}」<small>${esc(f.aud.who ?? '')}</small></span>` : ''}</template>`;
-  return win(`w${f.no}`, esc(t.title), body, ` data-slug="${f.slug}" data-lit="${f.aud.lit}"`);
-}
-
-function meWin() {
-  return win('me', '自己紹介', `<div class="me">
-  <p class="me-who"><b>${esc(site.name)}</b>${esc(site.affiliation)}</p>
-  <p class="me-h">現場の「困った」を聞いて、AIと一緒に、使われるまで作りきる。</p>
-  <p class="me-sub">${esc(site.sub)}</p>
-  <dl class="me-p">${pillars.map((p) => `<div><dt>${esc(p.key)}</dt><dd><b>${esc(p.num)}</b>${esc(p.note)}</dd></div>`).join('')}</dl>
-  <p class="me-role">志望　${esc(site.roles.replace(' を志望', ''))}</p>
-</div>`);
-}
-
-function shelfWin() {
-  const dots = buildDots();
-  const pub = dots.filter((d) => d.kind === 'public').length;
-  return win('shelf', `棚　これまでに作ったもの ${dots.length}本`, `<p class="sh-note">2025年12月〜2026年11月。公開${pub}本、非公開${dots.length - pub}本（非公開のものは名前を伏せています）。</p>
-<ol class="sh-list">${dots.map((d) => `<li class="sh-${d.kind}"><span class="sh-d">${esc(d.date.slice(0, 7).replace('-', '.'))}</span>${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener noreferrer">${esc(dotLabel(d))}${NEW_TAB}</a>` : `<span>${esc(dotLabel(d))}</span>`}</li>`).join('')}</ol>`);
-}
-
-function nextWin() {
-  return win('next', '次回作', `<div class="nx">
-  <p class="rk">次回作のご案内</p>
-  <p class="nx-h">次の作品は、<br>あなたの現場で。</p>
-  <p class="nx-mail">${text(site.email)}</p>
-  <p class="reel-links"><a href="${site.github}" target="_blank" rel="noopener noreferrer">GitHub<span aria-hidden="true"> ↗</span>${NEW_TAB}</a><a href="/">読むモードで全部を見る</a></p>
-  <p class="nx-cont">つづく</p>
-</div>`);
-}
-
-/** スクリーンに映る仮想デスクトップ */
-function desk() {
-  const icon = (open: string, label: string, art: string, sub = '') =>
-    `<li><button type="button" class="dk-ico" data-open="${open}"><span class="ico" aria-hidden="true">${art}</span><span class="ico-l">${label}${sub ? `<small>${sub}</small>` : ''}</span></button></li>`;
-  const icons = [
-    ...films.map((f) => {
-      const t = track(f.slug);
-      const s = t.shots?.find((x) => !x.tall) ?? t.shots?.[0];
-      return icon(`w${f.no}`, esc(t.title), s ? `<img src="${s.src}" alt="" width="${s.w}" height="${s.h}" loading="lazy" decoding="async">` : '', esc(t.badges[0] ?? ''));
-    }),
-    icon('me', '自己紹介', '<i class="ico-doc"></i>'),
-    icon('shelf', '棚', '<i class="ico-cans"></i>', '58本'),
-    icon('next', '次回作', '<i class="ico-reel"></i>', '連絡先'),
+  const nf = films[(i + 1) % films.length];
+  const last = f.cuts.length - 1;
+  const scenes = [
+    `<div class="scene sc-title" data-dur="4.5" data-label="タイトル"><p class="rk">上映作品 ${f.no}</p><p class="ct-h">${esc(t.title)}</p><p class="ct-tag">${esc(f.tagline)}</p></div>`,
+    ...f.cuts.map((c, k) => `<div class="scene${c.shot === undefined ? ' is-text' : ''}" data-dur="6.5" data-label="${esc(c.act.split('　')[1] ?? c.act)}"${k === last ? ' data-lit' : ''}>${img(c.shot, k)}<p class="sub"><span class="sub-act">${esc(c.act)}</span>${esc(c.line)}</p></div>`),
+    `<div class="scene sc-split" data-dur="7" data-label="分担" data-lit>
+    <p class="rk">第${f.cuts.length + 1}幕　分担</p>
+    <div class="split2">
+      <div><p class="split2-h">自分がやったこと</p><ul>${f.me.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+      <div><p class="split2-h">AIに任せたこと</p><ul>${f.ai.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    </div>
+    <p class="split2-tech">使った技術　${t.tech.map(esc).join('・')}</p>
+  </div>`,
+    `<div class="scene sc-end" data-label="つづく" data-end>
+    <p class="end-cont">つづく</p>
+    <p class="reel-links">${main ? `<a href="${esc(main.href)}" target="_blank" rel="noopener noreferrer">${esc(main.label)}<span aria-hidden="true"> ↗</span>${NEW_TAB}</a>` : ''}<a href="/work/${f.slug}/">詳しく読む</a></p>
+    <p class="end-next"><a href="#${nf.slug}">次の上映　${esc(track(nf.slug).title)}</a><a href="#next">次回作のご案内</a><a href="#booth">映写室に戻る</a></p>
+  </div>`,
   ];
-  return `<div class="desk" id="desk">
-  <div class="dk-bar"><b>${esc(site.name)}</b><span class="dk-now" id="dk-now" aria-live="polite">スクリーン</span></div>
-  <ul class="dk-icons" aria-label="スクリーンのアイコン">${icons.join('')}</ul>
-  <p class="dk-tip" id="dk-tip">アイコンを押すと開きます。ウィンドウは上の帯をつかんで動かせます。</p>
-  <div class="dk-wins" id="dk-wins">${films.map(workWin).join('')}${meWin()}${shelfWin()}${nextWin()}</div>
+  return `<div class="film" data-film="${f.slug}" data-lit-n="${f.aud.lit}" aria-label="${esc(t.title)}" hidden>
+  ${scenes.join('')}
+  <template class="say"><b>${esc(f.aud.note)}</b>${f.aud.quote ? `<span>「${esc(f.aud.quote)}」<small>${esc(f.aud.who ?? '')}</small></span>` : ''}</template>
+</div>`;
+}
+
+/** 空のリール：次回作のご案内（エンドロールは置かない） */
+function nextFilm() {
+  return `<div class="film" data-film="next" data-lit-n="0" aria-label="次回作のご案内" hidden>
+  <div class="scene sc-next" data-label="次回作" data-end>
+    <p class="rk">次回作のご案内</p>
+    <p class="nx-h">次の作品は、<br>あなたの現場で。</p>
+    <p class="nx-mail">${text(site.email)}</p>
+    <p class="reel-links"><a href="${site.github}" target="_blank" rel="noopener noreferrer">GitHub<span aria-hidden="true"> ↗</span>${NEW_TAB}</a><a href="/">読むモードで全部を見る</a><a href="#booth">映写室に戻る</a></p>
+    <p class="end-cont">つづく</p>
+  </div>
 </div>`;
 }
 
@@ -207,7 +175,15 @@ function theater() {
   return `<section class="cn-theater" id="cn-theater" aria-label="スクリーン">
   <canvas class="beam" id="cn-beam" aria-hidden="true"></canvas>
   <div class="stage" id="cn-stage">
-    <div class="screen" id="cn-screen">${desk()}<div class="hand" id="hand" aria-hidden="true"></div></div>
+    <div class="screen" id="cn-screen">
+      ${films.map(film).join('')}${nextFilm()}
+      <div class="lf-layer" id="lf-layer" aria-label="引き出したコマ"></div>
+      <div class="pz" id="pz">
+        <p class="pz-hint" id="pz-hint">場面をつかんで引き出せます。画面の外へ投げると消えます。何もない所を押すと再生。</p>
+        <ol class="pz-strip" id="pz-strip" aria-label="場面の一覧"></ol>
+      </div>
+      <div class="hand" id="hand" aria-hidden="true"></div>
+    </div>
     <div class="curtain is-l" aria-hidden="true"></div><div class="curtain is-r" aria-hidden="true"></div>
   </div>
   <div class="seats" aria-hidden="true"></div>
@@ -215,12 +191,15 @@ function theater() {
     <div class="aud-row" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i data-i="${i}"></i>`).join('')}</div>
     <p class="aud-say" id="aud-say" aria-live="polite" hidden></p>
   </div>
+  <p class="th-hint" id="th-hint">スクリーンに触れると、止まって近づきます</p>
   <div class="th-ctrl">
-    <button type="button" class="th-btn" id="th-near" aria-pressed="false">スクリーンに近づく</button>
+    <button type="button" class="th-btn" id="th-pin" hidden>この場面を引き出す</button>
+    <button type="button" class="th-btn" id="th-play" aria-pressed="false">一時停止</button>
     <a class="th-btn" href="#booth">映写室に戻る</a>
   </div>
 </section>`;
 }
+
 export function cinemaPage(): Page {
   return {
     path: '/cinema/', slug: 'cinema',
