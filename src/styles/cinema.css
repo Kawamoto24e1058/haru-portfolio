@@ -297,114 +297,57 @@ body[data-page="cinema"] { background: #0C0A09; }
 .th-btn:hover { border-color: rgba(241, 234, 220, .6); }
 
 /* =========================================================
-   スクリーンの中：映画。文字の大きさはスクリーンの幅に比例（cqi）
+   スクリーンの中：上映前のタイトル → 上映すると、作品の実物のサイトが動く
+   文字の大きさはスクリーンの幅に比例（cqi）
    ========================================================= */
 .stage.is-open .screen { background: #0D0A09; }
-.film { position: absolute; inset: 0; transition: filter .5s; }
-.scene { position: absolute; inset: 0; display: none; overflow: hidden; background: #0D0A09; color: #F4EEE2; }
-.scene.is-on { display: flex; flex-direction: column; justify-content: center; animation: cn-in .9s ease both; }
-@keyframes cn-in { from { opacity: 0; filter: brightness(1.7); } to { opacity: 1; filter: none; } }
-.scene a { color: inherit; }
 .rk { font-size: 1.5cqi; font-weight: 700; letter-spacing: .3em; color: var(--amber); }
-
-/* タイトル */
-.sc-title, .sc-end, .sc-next { align-items: center; text-align: center; padding: 6cqi 8cqi; }
-.ct-h { margin-top: 1.6cqi; font-size: 8.4cqi; font-weight: 700; line-height: 1.15; letter-spacing: .06em; }
-.ct-tag { margin-top: 2cqi; font-size: 2.6cqi; font-weight: 700; color: #E9DFCC; }
-
-/* 場面：画面写真の上を、カメラがゆっくり動く。字幕は下に */
-.kb { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; opacity: .92; }
-.kb.is-tall { object-fit: contain; padding: 3cqi 0 12cqi; }
-.kb-go.kb-0 { animation: kb-in 8s linear both; }
-.kb-go.kb-1 { animation: kb-pan 8s linear both; }
-.kb-go.kb-2 { animation: kb-out 8s linear both; }
-.kb-go.kb-3 { animation: kb-up 8s linear both; }
-@keyframes kb-in { from { transform: scale(1); } to { transform: scale(1.12) translate(-2%, 1%); } }
-@keyframes kb-pan { from { transform: scale(1.14) translateX(3%); } to { transform: scale(1.14) translateX(-3%); } }
-@keyframes kb-out { from { transform: scale(1.16) translate(2%, 2%); } to { transform: scale(1.02); } }
-@keyframes kb-up { from { transform: scale(1.1) translateY(2%); } to { transform: scale(1.1) translateY(-3%); } }
-.scene:has(.kb) { justify-content: flex-end; }
-.sub {
-  position: relative; z-index: 1; margin: 0 auto 3.6cqi; max-width: 80%; text-align: center;
-  font-size: 2.3cqi; font-weight: 700; line-height: 1.6; color: #fff;
-  text-shadow: 0 0 .3em #000, 0 0 .8em #000, 0 0 1.4em rgba(0, 0, 0, .8);
+.card { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; color: #F4EEE2; background: #0D0A09; animation: cn-in .9s ease both; }
+.card[hidden] { display: none; }
+@keyframes cn-in { from { opacity: 0; filter: brightness(1.7); } to { opacity: 1; filter: none; } }
+.card-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: .22; filter: blur(2px) saturate(.6); transform: scale(1.04); }
+.card-in { position: relative; display: grid; justify-items: center; gap: 1.2cqi; max-width: 76%; text-align: center; }
+.ct-h { font-size: 7.6cqi; font-weight: 700; line-height: 1.15; letter-spacing: .06em; }
+.ct-tag { font-size: 2.5cqi; font-weight: 700; color: #E9DFCC; }
+.card-lead { font-size: 1.7cqi; color: #CFC4B2; }
+.card-play {
+  margin-top: 1.6cqi; padding: 1.1cqi 3cqi; font: inherit; font-size: max(14px, 2cqi); font-weight: 700; letter-spacing: .1em;
+  color: #120E0C; background: var(--amber); border: 0; cursor: pointer; box-shadow: 0 0 3cqi rgba(232, 190, 122, .45);
 }
-.scene:has(.kb) .sub::before {
-  content: ''; position: absolute; inset: -4cqi -100vw -4cqi; z-index: -1;
-  background: linear-gradient(transparent, rgba(0, 0, 0, .8) 45%);
-}
-.sub-act { display: block; margin-bottom: .6cqi; font-size: 1.4cqi; letter-spacing: .3em; color: var(--amber); }
-.scene.is-text .sub { font-size: 3.2cqi; margin: 0 auto; max-width: 74%; }
-
-/* 分担 */
-.sc-split { padding: 5cqi 8cqi; }
-.split2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqi; margin-top: 2.4cqi; }
-.split2 > div { padding: 2cqi 2.4cqi; border: 1px solid rgba(244, 238, 226, .25); }
-.split2 > div:first-child { background: rgba(232, 190, 122, .12); border-color: var(--amber); }
-.split2-h { font-size: 1.5cqi; letter-spacing: .2em; font-weight: 700; margin-bottom: 1cqi; color: var(--amber); }
-.split2 li { font-size: 2.4cqi; font-weight: 700; line-height: 1.7; }
-.split2-tech { margin-top: 2cqi; font-size: 1.5cqi; color: #CFC4B2; }
-
-/* つづく・次回作 */
-.end-cont { font-size: 5cqi; font-weight: 700; letter-spacing: .5em; padding-left: .5em; color: var(--amber); animation: cn-cont 2.6s ease-in-out infinite; }
+.card-play:hover, .card-play:focus-visible { background: #F4D9A8; outline: 2px solid #F4EEE2; outline-offset: 4px; }
+.card-note { max-width: 60ch; font-size: max(12px, 1.3cqi); color: #CFC4B2; }
+.card-note.is-no { margin-top: 1.2cqi; padding: .8cqi 1.6cqi; border: 1px solid rgba(232, 190, 122, .4); }
+.card-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 1cqi 3cqi; font-size: max(13px, 1.7cqi); font-weight: 700; }
+.card a { color: inherit; text-underline-offset: .25em; }
+.card.is-run { visibility: hidden; }
+.nx-h { margin-top: .6cqi; font-size: 6cqi; font-weight: 700; line-height: 1.3; }
+.nx-mail { font-size: 2cqi; }
+.end-cont { margin-top: 2cqi; font-size: 3cqi; font-weight: 700; letter-spacing: .5em; padding-left: .5em; color: var(--amber); animation: cn-cont 2.6s ease-in-out infinite; }
 @keyframes cn-cont { 50% { opacity: .4; } }
-.reel-links, .end-next { display: flex; flex-wrap: wrap; justify-content: center; gap: 1cqi 3cqi; margin-top: 2.6cqi; font-size: 1.8cqi; font-weight: 700; }
-.end-next { margin-top: 1.4cqi; font-size: 1.6cqi; font-weight: 400; color: #CFC4B2; }
-.reel-links a, .end-next a { text-underline-offset: .25em; }
-.nx-h { margin-top: 1.6cqi; font-size: 6cqi; font-weight: 700; line-height: 1.3; }
-.nx-mail { margin-top: 2cqi; font-size: 2cqi; }
-.sc-next .end-cont { margin-top: 3cqi; font-size: 3cqi; }
-.motion-off .scene.is-on, .motion-off .kb-go, .motion-off .end-cont { animation: none; }
+.motion-off .card, .motion-off .end-cont { animation: none; }
 
-/* ---------- 一時停止：場面が止まり、スクリーンに近づく ---------- */
-.is-paused .scene, .is-paused .scene * { animation-play-state: paused; }
-.is-paused .film { filter: brightness(.78) saturate(.85); }
-.pz { position: absolute; inset: 0; z-index: 20; pointer-events: none; opacity: 0; transition: opacity .4s; }
-.is-paused .pz { opacity: 1; }
-.is-paused .pz-strip { pointer-events: auto; }
-.pz-hint {
-  position: absolute; left: 50%; top: 11.6cqi; transform: translateX(-50%); width: max-content; max-width: 90%;
-  padding: .5cqi 1.6cqi; font-size: max(12px, 1.25cqi); color: #F4EEE2; background: rgba(13, 10, 9, .72); border: 1px solid rgba(232, 190, 122, .5);
-}
-.pz-strip {
-  position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: center; gap: .8cqi; padding: 1.2cqi 2cqi; color: #F4EEE2;
-  background:
-    repeating-linear-gradient(90deg, transparent 0 1cqi, rgba(241, 234, 220, .45) 1cqi 1.6cqi) 0 .35cqi / 100% .5cqi no-repeat,
-    repeating-linear-gradient(90deg, transparent 0 1cqi, rgba(241, 234, 220, .45) 1cqi 1.6cqi) 0 calc(100% - .35cqi) / 100% .5cqi no-repeat,
-    rgba(13, 10, 9, .9);
-}
-.pz-strip li {
-  position: relative; flex: 0 1 11cqi; aspect-ratio: 16 / 9; display: grid; place-items: end center; overflow: hidden; cursor: grab;
-  background: #2A2420; border: 1px solid rgba(241, 234, 220, .2); touch-action: none; user-select: none;
-}
-.pz-strip li img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top; opacity: .7; pointer-events: none; }
-.pz-strip li span { position: relative; width: 100%; padding: .2cqi; font-size: max(10px, 1cqi); font-weight: 700; text-align: center; background: rgba(13, 10, 9, .75); }
-.pz-strip li.is-on { border-color: var(--amber); box-shadow: 0 0 1.4cqi rgba(232, 190, 122, .5); }
-.is-paused .film { cursor: grab; }
+/* 実物のサイト：PC では 1280×720 として描いて、スクリーンの幅に縮める（スクリーンに映っている見え方） */
+.live { position: absolute; inset: 0; z-index: 2; overflow: hidden; background: #0D0A09; }
+.live[hidden] { display: none; }
+.live iframe { display: block; width: 1280px; height: 720px; border: 0; background: #fff; transform: scale(var(--k, 1)); transform-origin: 0 0; animation: cn-in .9s ease both; }
+.live.is-native iframe { width: 100%; height: 100%; transform: none; }
+.live.is-loading::after { content: '映写の準備中…'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--amber); font-size: 14px; letter-spacing: .2em; background: #0D0A09; }
+.motion-off .live iframe { animation: none; }
+/* 上映中も、スクリーンの光の落ち方と揺れは重ねる（操作の邪魔はしない） */
+.screen.is-live::after { pointer-events: none; }
 
-/* ---------- 光のコマ：引き出した場面。映写された光の四角として浮かぶ ---------- */
-.lf-layer { position: absolute; inset: 0; z-index: 30; pointer-events: none; }
-.lf {
-  position: absolute; left: var(--x, 50%); top: var(--y, 50%); width: 34%; aspect-ratio: 16 / 9; margin: 0;
-  transform: translate(-50%, -50%); container-type: inline-size; pointer-events: auto; cursor: grab; touch-action: none; user-select: none;
-  box-shadow: 0 0 0 1px rgba(255, 240, 210, .55), 0 0 3cqi rgba(255, 236, 205, .35), 0 2cqi 5cqi rgba(0, 0, 0, .6);
-  transition: width .35s cubic-bezier(.2, .8, .3, 1), opacity .45s, filter .45s;
+/* スクリーンの下：上映中の作品の説明（字幕の位置） */
+.th-cap {
+  position: absolute; z-index: 21; left: 50%; top: 10px; transform: translateX(-50%); display: flex; flex-wrap: nowrap; white-space: nowrap; justify-content: center; align-items: baseline; gap: 4px 18px;
+  width: max-content; max-width: calc(100vw - 420px); padding: 6px 16px; font-size: 13px; color: #E9DFCC; background: rgba(12, 10, 9, .82); border: 1px solid rgba(241, 234, 220, .18);
 }
-.lf > .scene { position: absolute; inset: 0; animation: none; }
-.lf figcaption { position: absolute; left: 0; top: 100%; margin-top: 6px; font-size: 12px; font-weight: 700; letter-spacing: .12em; color: var(--amber); text-shadow: 0 1px 6px #000; white-space: nowrap; }
-.lf.is-pull { animation: lf-pull .35s cubic-bezier(.2, .8, .3, 1) both; }
-@keyframes lf-pull { from { opacity: 0; filter: brightness(2); } to { opacity: 1; filter: none; } }
-.lf.is-drag { cursor: grabbing; box-shadow: 0 0 0 1px rgba(255, 240, 210, .8), 0 0 5cqi rgba(255, 236, 205, .5), 0 3cqi 7cqi rgba(0, 0, 0, .7); }
-.lf.is-big { width: 66%; }
-.lf.is-gone { opacity: 0; filter: brightness(2.4) blur(2px); }
-.lf:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
-.motion-off .lf { transition: none; } .motion-off .lf.is-pull { animation: none; }
-
-.th-hint {
-  position: absolute; z-index: 7; left: 50%; bottom: 66px; transform: translateX(-50%); white-space: nowrap;
-  font-size: 13px; letter-spacing: .1em; color: var(--amber); text-shadow: 0 1px 8px #000; transition: opacity .5s; pointer-events: none;
-}
-.th-hint.is-done { opacity: 0; }
+.th-cap[hidden] { display: none; }
+.th-cap b { color: #F4EEE2; font-size: 14px; }
+.th-cap span { color: var(--cn-sub); }
+.th-cap a { color: var(--amber); text-underline-offset: .25em; }
+.th-ctrl { flex-wrap: wrap; justify-content: flex-end; }
+.th-prog { display: flex; gap: 4px; margin-right: 8px; }
+.th-prog a[aria-current] { color: var(--house); background: #F1EADC; }
 
 /* 自分の手の影：光の中に立っているように、カーソルの右下に落ちる。つかむと、スクリーンに近づいて小さく濃くなる */
 .hand {
@@ -419,7 +362,7 @@ body[data-page="cinema"] { background: #0C0A09; }
 /* スマホ縦：スクリーンを縦長に。ウィンドウはスクリーンいっぱいに開く */
 @media (max-aspect-ratio: 4 / 5) {
   .cn-theater .stage { width: 92vw; height: calc(92vw * 4 / 3); top: 64px; }
-  .cn-theater.is-near .stage { width: calc(100vw - 16px); height: calc(100svh - 56px - 64px); top: 56px; }
+  .cn-theater.is-near .stage { width: calc(100vw - 16px); height: calc(100svh - 56px - 100px); top: 56px; }
   .seats { height: 14svh; }
   .aud { bottom: calc(14svh - 30px); }
   .is-near .aud { bottom: -14px; }
@@ -431,29 +374,15 @@ body[data-page="cinema"] { background: #0C0A09; }
   .rk { font-size: 2.6cqi; }
   .ct-h { font-size: 11cqi; }
   .ct-tag { font-size: 4.4cqi; }
-  .kb { height: 68%; object-fit: contain; object-position: 50% 30%; }
-  .kb.is-tall { height: 100%; padding: 3cqi 0 34cqi; }
-  .scene:has(.kb) .sub::before { inset: -6cqi -100vw -8cqi; }
-  .sub { font-size: 4.2cqi; max-width: 88%; margin-bottom: 6cqi; }
-  .sub-act { font-size: 2.8cqi; }
-  .scene.is-text .sub { font-size: 5.2cqi; }
-  .sc-split { padding: 7cqi; }
-  .split2 { grid-template-columns: 1fr; }
-  .split2-h { font-size: 2.8cqi; }
-  .split2 li { font-size: 4cqi; }
-  .split2-tech { font-size: 2.8cqi; }
-  .reel-links { font-size: 3.6cqi; }
-  .end-next { font-size: 3.2cqi; flex-direction: column; align-items: center; }
-  .end-cont { font-size: 8cqi; }
+  .card-lead { font-size: 3.4cqi; }
+  .card-in { max-width: 88%; gap: 2.4cqi; }
   .nx-h { font-size: 9cqi; }
   .nx-mail { font-size: 3.6cqi; }
-  .pz-hint { top: 19cqi; font-size: 12px; }
-  .pz-strip { justify-content: flex-start; overflow-x: auto; padding: 2.4cqi 3cqi; gap: 1.6cqi; }
-  .pz-strip li { flex: 0 0 22cqi; }
-  .lf { width: 72%; }
-  .lf.is-big { width: 96%; }
-  .th-hint { bottom: 62px; font-size: 12px; }
-  .th-ctrl { left: 8px; right: 8px; justify-content: space-between; bottom: 14px; }
+  .end-cont { font-size: 6cqi; }
+  .th-prog { width: 100%; margin: 0; }
+  .th-prog a { flex: 1; padding: 6px 4px; font-size: 11px; text-align: center; }
+  .th-cap { display: none; }
+  .th-ctrl { left: 8px; right: 8px; justify-content: space-between; bottom: 10px; gap: 6px; }
   .tk { grid-template-columns: 1fr; }
   .tk-stub { flex-direction: row; flex-wrap: wrap; gap: 4px 14px; border-left: 0; border-top: 2px dashed rgba(28, 23, 20, .35);
     -webkit-mask: none; mask: none; transform-origin: 0 0; }
@@ -466,15 +395,11 @@ body[data-page="cinema"] { background: #0C0A09; }
   .can-big { grid-template-columns: 84px 1fr; justify-items: start; text-align: left; align-items: center; }
   .can-disc { width: 84px; }
 }
-/* JS が無いとき：場面をすべて順に並べて読めるようにする */
+/* JS が無いとき：作品のタイトルを順に並べる（サイトは新しいタブで開く） */
 html:not(.js) .cn-theater { position: relative; min-height: 0; }
 html:not(.js) .stage { position: relative; left: auto; top: auto; transform: none; width: auto; aspect-ratio: auto; margin: 24px; }
 html:not(.js) .screen { position: relative; container-type: inline-size; overflow: visible; background: #0D0A09; }
-html:not(.js) .film, html:not(.js) .film[hidden] { position: relative; display: block; }
-html:not(.js) .scene { position: relative; display: block; padding: 4cqi; }
-html:not(.js) .kb { position: relative; height: auto; }
-html:not(.js) .curtain, html:not(.js) .seats, html:not(.js) .beam, html:not(.js) .aud, html:not(.js) .th-ctrl, html:not(.js) .th-hint, html:not(.js) .bo-3d, html:not(.js) .hand, html:not(.js) .pz, html:not(.js) .lf-layer { display: none; }
-
-/* 止めているあいだは、つかむ操作を優先する（文字の選択やスクロールを起こさない） */
-.is-paused .screen { -webkit-user-select: none; user-select: none; }
-.is-paused .film, .is-paused .lf-layer { touch-action: none; }
+html:not(.js) .card, html:not(.js) .card[hidden] { position: relative; display: grid; padding: 6cqi 0; }
+html:not(.js) .card-play, html:not(.js) .card-bg { display: none; }
+html:not(.js) .curtain, html:not(.js) .seats, html:not(.js) .beam, html:not(.js) .aud, html:not(.js) .th-ctrl, html:not(.js) .th-cap, html:not(.js) .bo-3d, html:not(.js) .hand, html:not(.js) .live { display: none; }
+@media (max-width: 1100px) { .th-cap span { display: none; } }

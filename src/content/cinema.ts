@@ -2,15 +2,16 @@
  * 試作：ポートフォリオ全体を、映画館に見立てる。「次へ」でめくるスライドにはしない。
  *   入口の入場券 ＝ 自己紹介（誰か・何ができるか・根拠の数字）。半券をもぎって入場する
  *   映写室       ＝ 棚のフィルム缶58本が制作量。机の缶3本が代表作。缶を映写機に掛けると上映が始まる
- *   スクリーン   ＝ ふだんは客席から、映画として流れる（字幕・ゆっくり動くカメラ・場面転換）。
- *                  触れると止まってスクリーンに近づき、場面を「光のコマ」として引き出して並べられる
- *   客席         ＝ 使ってくれた人。物語の終わり（その後・分担）で、使った人の数だけ灯り、確認できた声だけを出す
+ *   スクリーン   ＝ 作品の実物のサイトが映り、その場で操作できる（映せる作品だけ。live.ts）。
+ *                  上映前はタイトル。上映すると近づいて、スクリーンいっぱいにサイトが動く
+ *   客席         ＝ 使ってくれた人。上映中、使った人の数だけ灯り、確認できた声だけを出す
  *   空のリール   ＝ 次回作（連絡先）。エンドロールは置かず「つづく」で締める
  * 架空の館名は付けない。実在の映画・映画館のロゴやポスターも使わない。
  */
 import { esc, text, type Page } from './pages';
 import { pillars, site, tracks } from './data';
 import { buildDots, dotDate, dotLabel } from '../lib/dots';
+import { live } from './live';
 
 interface Cut {
   /** 幕の名前（第1幕 きっかけ など） */
@@ -124,48 +125,39 @@ function booth() {
 </section>`;
 }
 
-/** 1本の映画：場面（シーン）を順に映す。dur は秒。lit がある場面で客席が灯る */
-function film(f: Film, i: number) {
+/** スクリーンに映す1本：上映前のタイトル。上映すると、実物のサイトがスクリーンで動く */
+function card(f: Film) {
   const t = track(f.slug);
-  const img = (k: number | undefined, n: number) => {
-    if (k === undefined) return '';
-    const s = t.shots![k];
-    return `<img class="kb kb-${n % 4}${s.tall ? ' is-tall' : ''}" src="${s.src}" alt="${esc(s.alt)}" width="${s.w}" height="${s.h}" loading="lazy" decoding="async">`;
-  };
-  const main = t.links.find((l) => !l.label.startsWith('GitHub'));
-  const nf = films[(i + 1) % films.length];
-  const last = f.cuts.length - 1;
-  const scenes = [
-    `<div class="scene sc-title" data-dur="4.5" data-label="タイトル"><p class="rk">上映作品 ${f.no}</p><p class="ct-h">${esc(t.title)}</p><p class="ct-tag">${esc(f.tagline)}</p></div>`,
-    ...f.cuts.map((c, k) => `<div class="scene${c.shot === undefined ? ' is-text' : ''}" data-dur="6.5" data-label="${esc(c.act.split('　')[1] ?? c.act)}"${k === last ? ' data-lit' : ''}>${img(c.shot, k)}<p class="sub"><span class="sub-act">${esc(c.act)}</span>${esc(c.line)}</p></div>`),
-    `<div class="scene sc-split" data-dur="7" data-label="分担" data-lit>
-    <p class="rk">第${f.cuts.length + 1}幕　分担</p>
-    <div class="split2">
-      <div><p class="split2-h">自分がやったこと</p><ul>${f.me.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-      <div><p class="split2-h">AIに任せたこと</p><ul>${f.ai.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
-    </div>
-    <p class="split2-tech">使った技術　${t.tech.map(esc).join('・')}</p>
-  </div>`,
-    `<div class="scene sc-end" data-label="つづく" data-end>
-    <p class="end-cont">つづく</p>
-    <p class="reel-links">${main ? `<a href="${esc(main.href)}" target="_blank" rel="noopener noreferrer">${esc(main.label)}<span aria-hidden="true"> ↗</span>${NEW_TAB}</a>` : ''}<a href="/work/${f.slug}/">詳しく読む</a></p>
-    <p class="end-next"><a href="#${nf.slug}">次の上映　${esc(track(nf.slug).title)}</a><a href="#next">次回作のご案内</a><a href="#booth">映写室に戻る</a></p>
-  </div>`,
-  ];
-  return `<div class="film" data-film="${f.slug}" data-lit-n="${f.aud.lit}" aria-label="${esc(t.title)}" hidden>
-  ${scenes.join('')}
+  const l = live[f.slug];
+  const s = t.shots?.find((x) => !x.tall) ?? t.shots?.[0];
+  const host = l ? new URL(l.url).host : '';
+  const action = !l ? '' : l.frame
+    ? `<button type="button" class="card-play" data-play="${f.slug}"><span aria-hidden="true">▶ </span>スクリーンで動かす</button>
+      <p class="card-note">押すと、作品のサイト（${esc(host)}）を読み込みます。${l.note ? esc(l.note) : ''}</p>`
+    : `<p class="card-note is-no">${esc(l.why ?? '')}</p>
+      <p class="card-links"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">新しいタブで開く<span aria-hidden="true"> ↗</span>${NEW_TAB}</a></p>`;
+  return `<div class="card" data-card="${f.slug}" data-url="${l?.frame ? esc(l.url) : ''}" data-lit-n="${f.aud.lit}" data-title="${esc(t.title)}" hidden>
+  ${s ? `<img class="card-bg" src="${s.src}" alt="" width="${s.w}" height="${s.h}" loading="lazy" decoding="async">` : ''}
+  <div class="card-in">
+    <p class="rk">上映作品 ${f.no}</p>
+    <p class="ct-h">${esc(t.title)}</p>
+    <p class="ct-tag">${esc(f.tagline)}</p>
+    <p class="card-lead">${esc(t.lead)}</p>
+    ${action}
+  </div>
   <template class="say"><b>${esc(f.aud.note)}</b>${f.aud.quote ? `<span>「${esc(f.aud.quote)}」<small>${esc(f.aud.who ?? '')}</small></span>` : ''}</template>
+  <template class="cap"><b>${esc(t.title)}</b><span>${esc(t.badges.join('・'))}</span><span>コードは AI、企画・設計・判断は自分</span><a href="/work/${f.slug}/">詳しく読む</a>${l ? `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">新しいタブで開く<span aria-hidden="true"> ↗</span>${NEW_TAB}</a>` : ''}</template>
 </div>`;
 }
 
 /** 空のリール：次回作のご案内（エンドロールは置かない） */
-function nextFilm() {
-  return `<div class="film" data-film="next" data-lit-n="0" aria-label="次回作のご案内" hidden>
-  <div class="scene sc-next" data-label="次回作" data-end>
+function nextCard() {
+  return `<div class="card card-next" data-card="next" data-url="" data-lit-n="0" data-title="次回作" hidden>
+  <div class="card-in">
     <p class="rk">次回作のご案内</p>
     <p class="nx-h">次の作品は、<br>あなたの現場で。</p>
     <p class="nx-mail">${text(site.email)}</p>
-    <p class="reel-links"><a href="${site.github}" target="_blank" rel="noopener noreferrer">GitHub<span aria-hidden="true"> ↗</span>${NEW_TAB}</a><a href="/">読むモードで全部を見る</a><a href="#booth">映写室に戻る</a></p>
+    <p class="card-links"><a href="${site.github}" target="_blank" rel="noopener noreferrer">GitHub<span aria-hidden="true"> ↗</span>${NEW_TAB}</a><a href="/">読むモードで全部を見る</a><a href="#booth">映写室に戻る</a></p>
     <p class="end-cont">つづく</p>
   </div>
 </div>`;
@@ -176,12 +168,8 @@ function theater() {
   <canvas class="beam" id="cn-beam" aria-hidden="true"></canvas>
   <div class="stage" id="cn-stage">
     <div class="screen" id="cn-screen">
-      ${films.map(film).join('')}${nextFilm()}
-      <div class="lf-layer" id="lf-layer" aria-label="引き出したコマ"></div>
-      <div class="pz" id="pz">
-        <p class="pz-hint" id="pz-hint">場面をつかんで引き出せます。画面の外へ投げると消えます。何もない所を押すと再生。</p>
-        <ol class="pz-strip" id="pz-strip" aria-label="場面の一覧"></ol>
-      </div>
+      ${films.map(card).join('')}${nextCard()}
+      <div class="live" id="live" hidden></div>
       <div class="hand" id="hand" aria-hidden="true"></div>
     </div>
     <div class="curtain is-l" aria-hidden="true"></div><div class="curtain is-r" aria-hidden="true"></div>
@@ -191,10 +179,11 @@ function theater() {
     <div class="aud-row" aria-hidden="true">${Array.from({ length: 14 }, (_, i) => `<i data-i="${i}"></i>`).join('')}</div>
     <p class="aud-say" id="aud-say" aria-live="polite" hidden></p>
   </div>
-  <p class="th-hint" id="th-hint">スクリーンに触れると、止まって近づきます</p>
+  <p class="th-cap" id="th-cap" hidden></p>
   <div class="th-ctrl">
-    <button type="button" class="th-btn" id="th-pin" hidden>この場面を引き出す</button>
-    <button type="button" class="th-btn" id="th-play" aria-pressed="false">一時停止</button>
+    <nav class="th-prog" aria-label="上映プログラム">${films.map((f) => `<a class="th-btn" href="#${f.slug}" data-prog="${f.slug}">${f.no} ${esc(track(f.slug).title)}</a>`).join('')}</nav>
+    <button type="button" class="th-btn" id="th-stop" hidden>上映を止める</button>
+    <button type="button" class="th-btn" id="th-near" aria-pressed="false">スクリーンに近づく</button>
     <a class="th-btn" href="#booth">映写室に戻る</a>
   </div>
 </section>`;

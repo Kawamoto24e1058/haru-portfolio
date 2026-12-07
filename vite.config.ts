@@ -1,6 +1,7 @@
 import { defineConfig, type Plugin } from 'vite';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { LIVE_FRAMES } from './src/content/live';
 import { resolve } from 'node:path';
 import { fill, pages } from './src/content/pages';
 
@@ -35,7 +36,7 @@ function sitePages(): Plugin {
         if (p.path === '/') shell.source = html;
         else this.emitFile({ type: 'asset', fileName: `${p.path.slice(1)}index.html`, source: html });
       }
-      // Cloudflare Pages 用のヘッダー（_headers）。外部への通信を CSP で止める
+      // Cloudflare Pages 用のヘッダー（_headers）。外部への通信を CSP で止める（スクリーンに映す作品のサイトだけ例外）
       const csp = [
         "default-src 'self'",
         `script-src 'self' ${hashes.join(' ')}`,
@@ -43,7 +44,8 @@ function sitePages(): Plugin {
         "img-src 'self' data:",
         "font-src 'self'",
         "connect-src 'self'",
-        "frame-src 'none'",
+        // 映画館の試作：スクリーンで実物を動かす作品だけ、押したときに読み込む
+        `frame-src ${LIVE_FRAMES.length ? LIVE_FRAMES.join(' ') : "'none'"}`,
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'none'",
