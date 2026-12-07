@@ -187,8 +187,8 @@ export function initCinema() {
   const cards = new Map([...screen.querySelectorAll<HTMLElement>('.card')].map((c) => [c.dataset.card!, c]));
   let card: HTMLElement | null = null;
   let flicker = 0;
-  /** サイトは、PC では 1280×720 の画面として描き、スクリーンの大きさに縮めて映す */
-  const VW = 1280;
+  /** サイトは、PC では幅 1120px の画面として描き、スクリーンの大きさに合わせて映す（文字が小さくなりすぎない幅） */
+  const VW = 1120;
 
   function fitLive() {
     const f = liveEl.querySelector('iframe');
@@ -196,7 +196,9 @@ export function initCinema() {
     const portrait = screen.clientHeight > screen.clientWidth;
     if (portrait) { f.style.setProperty('--k', '1'); liveEl.classList.add('is-native'); return; }
     liveEl.classList.remove('is-native');
-    f.style.setProperty('--k', String(screen.clientWidth / VW));
+    const k = screen.clientWidth / VW;
+    f.style.setProperty('--k', String(k));
+    f.style.setProperty('--vh', `${Math.ceil(screen.clientHeight / k)}px`);
   }
   function react(on: boolean) {
     const n = on && card ? Math.max(1, Number(card.dataset.litN ?? 0)) : 0;
@@ -215,7 +217,7 @@ export function initCinema() {
   nearBtn.addEventListener('click', () => setNear(!theater.classList.contains('is-near')));
 
   /** 上映：iframe を作ってスクリーンに映す */
-  function startLive() {
+  function startLive(focus = true) {
     const url = card?.dataset.url;
     if (!card || !url) return;
     const f = document.createElement('iframe');
@@ -240,7 +242,7 @@ export function initCinema() {
     setNear(true);
     react(true);
     fitLive();
-    f.focus();
+    if (focus) f.focus();
   }
   function stopLive() {
     liveEl.replaceChildren();
@@ -292,6 +294,12 @@ export function initCinema() {
       await wait(900);
     } else setNear(false);
     if (scene !== 'theater' || card !== c) return;
+    // 紹介サイト（このサイトの中）は、タイトルを少し見せてから自動で映す。外部の実物は、押したときだけ読み込む
+    if (c.dataset.kind === 'intro') {
+      await wait(fresh ? 900 : 700);
+      if (scene === 'theater' && card === c && !screen.classList.contains('is-live')) startLive(false);
+      return;
+    }
     (c.querySelector<HTMLElement>('[data-play], .card-links a') ?? nearBtn).focus({ preventScroll: true });
   }
 

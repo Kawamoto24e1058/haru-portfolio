@@ -112,7 +112,15 @@ body[data-page="cinema"] { background: #0C0A09; }
 }
 .tk-tear:hover { background: var(--red); }
 .tk-tear:focus-visible { outline: 2px solid var(--ink2); outline-offset: 3px; }
-.cn-hint { font-size: 12px; letter-spacing: .12em; color: var(--cn-sub); }
+.cn-go { display: grid; justify-items: center; gap: 10px; }
+.cn-quick {
+  display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 16px; padding: 14px 26px; text-decoration: none;
+  font-size: 18px; font-weight: 700; letter-spacing: .08em; color: var(--house); background: var(--amber); box-shadow: 0 0 40px rgba(232, 190, 122, .3);
+}
+.cn-quick small { grid-row: 2; font-size: 12px; font-weight: 400; letter-spacing: .04em; color: #3A2E22; }
+.cn-quick span { grid-row: 1 / 3; grid-column: 2; font-size: 22px; }
+.cn-quick:hover, .cn-quick:focus-visible { background: #F4D9A8; outline: 2px solid #F1EADC; outline-offset: 3px; }
+.cn-hint { font-size: 12px; letter-spacing: .08em; color: var(--cn-sub); text-align: center; }
 
 /* もぎった後：半券は落ち、券は場内へ吸い込まれる */
 .tk.is-torn .tk-stub { transition: transform .6s cubic-bezier(.5, 0, .9, .4), opacity .6s; transform: translate(60px, 50vh) rotate(28deg); opacity: 0; }
@@ -260,7 +268,7 @@ body[data-page="cinema"] { background: #0C0A09; }
    ========================================================= */
 .stage { transition: width 1.1s cubic-bezier(.6, 0, .2, 1), top 1.1s cubic-bezier(.6, 0, .2, 1), height 1.1s cubic-bezier(.6, 0, .2, 1); }
 .cn-theater .stage { top: max(60px, 8svh); width: min(1100px, 84vw, (100svh - 270px) * 16 / 9); }
-.cn-theater.is-near .stage { top: 56px; width: min(100vw - 24px, (100svh - 66px) * 16 / 9); }
+.cn-theater.is-near .stage { top: 56px; width: min(100vw - 24px, (100svh - 122px) * 16 / 9); }
 .seats { transition: transform 1.1s cubic-bezier(.6, 0, .2, 1), opacity 1.1s; }
 .is-near .seats { transform: translateY(75%); opacity: .7; }
 .motion-off .stage, .motion-off .seats, .motion-off .aud, .motion-off .aud-row { transition: none; }
@@ -326,10 +334,10 @@ body[data-page="cinema"] { background: #0C0A09; }
 @keyframes cn-cont { 50% { opacity: .4; } }
 .motion-off .card, .motion-off .end-cont { animation: none; }
 
-/* 実物のサイト：PC では 1280×720 として描いて、スクリーンの幅に縮める（スクリーンに映っている見え方） */
+/* 映すサイト：PC では幅 1120px として描いて、スクリーンの幅に合わせる（スクリーンに映っている見え方） */
 .live { position: absolute; inset: 0; z-index: 2; overflow: hidden; background: #0D0A09; }
 .live[hidden] { display: none; }
-.live iframe { display: block; width: 1280px; height: 720px; border: 0; background: #fff; transform: scale(var(--k, 1)); transform-origin: 0 0; animation: cn-in .9s ease both; }
+.live iframe { display: block; width: 1120px; height: var(--vh, 630px); border: 0; background: #fff; transform: scale(var(--k, 1)); transform-origin: 0 0; animation: cn-in .9s ease both; }
 .live.is-native iframe { width: 100%; height: 100%; transform: none; }
 .live.is-loading::after { content: '映写の準備中…'; position: absolute; inset: 0; display: grid; place-items: center; color: var(--amber); font-size: 14px; letter-spacing: .2em; background: #0D0A09; }
 .motion-off .live iframe { animation: none; }
@@ -346,8 +354,13 @@ body[data-page="cinema"] { background: #0C0A09; }
 .th-cap span { color: var(--cn-sub); }
 .th-cap a { color: var(--amber); text-underline-offset: .25em; }
 .th-ctrl { flex-wrap: wrap; justify-content: flex-end; }
-.th-prog { display: flex; gap: 4px; margin-right: 8px; }
+.th-ctrl { left: clamp(12px, 2vw, 24px); justify-content: space-between; align-items: center; }
+.th-prog { display: flex; align-items: center; gap: 4px; }
+.pg-k { margin-right: 6px; font-size: 11px; letter-spacing: .2em; color: var(--amber); }
+.pg-no { margin-right: 6px; color: var(--amber); }
+.pg-sub { color: var(--cn-sub); border-style: dashed; }
 .th-prog a[aria-current] { color: var(--house); background: #F1EADC; }
+.th-prog a[aria-current] .pg-no { color: var(--red-ink); }
 
 /* 自分の手の影：光の中に立っているように、カーソルの右下に落ちる。つかむと、スクリーンに近づいて小さく濃くなる */
 .hand {
@@ -379,8 +392,10 @@ body[data-page="cinema"] { background: #0C0A09; }
   .nx-h { font-size: 9cqi; }
   .nx-mail { font-size: 3.6cqi; }
   .end-cont { font-size: 6cqi; }
-  .th-prog { width: 100%; margin: 0; }
-  .th-prog a { flex: 1; padding: 6px 4px; font-size: 11px; text-align: center; }
+  .th-prog { width: 100%; margin: 0; gap: 3px; }
+  .th-prog a { flex: 1 1 0; min-width: 0; padding: 6px 2px; font-size: 10.5px; text-align: center; letter-spacing: 0; }
+  .pg-k, .pg-no { display: none; }
+  .cn-quick { width: 100%; padding: 12px 16px; font-size: 16px; }
   .th-cap { display: none; }
   .th-ctrl { left: 8px; right: 8px; justify-content: space-between; bottom: 10px; gap: 6px; }
   .tk { grid-template-columns: 1fr; }

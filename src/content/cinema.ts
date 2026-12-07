@@ -93,10 +93,13 @@ function ticket() {
       <p class="tk-stub-n">3<small>本</small></p>
       <p class="tk-stub-k">フィルム缶</p>
       <p class="tk-stub-n">58<small>本</small></p>
-      <button type="button" class="tk-tear" id="tk-tear">もぎって入場<span aria-hidden="true"> →</span></button>
+      <button type="button" class="tk-tear" id="tk-tear">もぎって映写室へ<span aria-hidden="true"> →</span></button>
     </div>
   </div>
-  <p class="cn-hint">半券を右へドラッグしてもぎる、またはボタンを押す</p>
+  <div class="cn-go">
+    <a class="cn-quick" href="#${films[0].slug}">すぐ上映を見る<small>代表作3本を、スクリーンで動かせます</small><span aria-hidden="true">→</span></a>
+    <p class="cn-hint">寄り道するなら、半券をもぎって映写室へ（これまでに作った58本の棚があります）</p>
+  </div>
 </section>`;
 }
 
@@ -177,10 +180,14 @@ function theater() {
   </div>
   <p class="th-cap" id="th-cap" hidden></p>
   <div class="th-ctrl">
-    <nav class="th-prog" aria-label="上映プログラム">${films.map((f) => `<a class="th-btn" href="#${f.slug}" data-prog="${f.slug}">${f.no} ${esc(track(f.slug).title)}</a>`).join('')}</nav>
+    <nav class="th-prog" aria-label="上映プログラム">
+      <span class="pg-k" aria-hidden="true">上映プログラム</span>
+      ${films.map((f) => `<a class="th-btn" href="#${f.slug}" data-prog="${f.slug}"><span class="pg-no">${f.no}</span>${esc(track(f.slug).title)}</a>`).join('')}
+      <a class="th-btn pg-sub" href="#booth">棚 58本</a>
+      <a class="th-btn pg-sub" href="#next" data-prog="next">連絡先</a>
+    </nav>
     <button type="button" class="th-btn" id="th-stop" hidden>上映を止める</button>
     <button type="button" class="th-btn" id="th-near" aria-pressed="false">スクリーンに近づく</button>
-    <a class="th-btn" href="#booth">映写室に戻る</a>
   </div>
 </section>`;
 }
