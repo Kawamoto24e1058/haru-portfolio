@@ -1,9 +1,5 @@
 import './styles/main.css';
-import './styles/cinema.css';
-import './styles/intro.css';
 import { Band } from './lib/band';
-import { initCinema } from './lib/cinema';
-import { initIntro } from './lib/intro';
 import { RANGE_DAYS, buildDots } from './lib/dots';
 import { isMotionOff, onMotion, setMotionOff } from './lib/motion';
 import { initialQuality, onQuality } from './lib/perf';
@@ -82,8 +78,6 @@ if (page === 'home') {
   initDx();
   initBand();
 }
-if (page === 'cinema') initCinema();
-if (page?.startsWith('intro-')) initIntro();
 initPins();
 initReveal();
 

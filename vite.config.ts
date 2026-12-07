@@ -1,7 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { LIVE_FRAMES } from './src/content/live';
 import { resolve } from 'node:path';
 import { fill, pages } from './src/content/pages';
 
@@ -44,13 +43,11 @@ function sitePages(): Plugin {
         "img-src 'self' data:",
         "font-src 'self'",
         "connect-src 'self'",
-        // 映画館の試作：スクリーンで実物を動かす作品だけ、押したときに読み込む
-        `frame-src ${LIVE_FRAMES.length ? LIVE_FRAMES.join(' ') : "'none'"}`,
+        "frame-src 'none'",
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'none'",
-        // 紹介サイト（/cinema/intro/）を、同じサイトのスクリーンに映すため 'self' だけ許可
-        "frame-ancestors 'self'",
+        "frame-ancestors 'none'",
       ].join('; ');
       // Vercel 用：同じヘッダーを vercel.json に書き出す（Vercel はビルド前にこのファイルを読むため、変わったらコミットする）
       const common = [
@@ -66,6 +63,8 @@ function sitePages(): Plugin {
         buildCommand: 'npm run build',
         outputDirectory: 'dist',
         trailingSlash: true,
+        // 以前の試作（映画館）の URL は、トップへ案内する
+        redirects: [{ source: '/cinema/:path*', destination: '/', permanent: false }],
         headers: [
           { source: '/(.*)', headers: common },
           { source: '/assets/(.*)', headers: immutable },

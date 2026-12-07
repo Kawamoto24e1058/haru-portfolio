@@ -2,12 +2,8 @@
  * 各ページの HTML をビルド時に作る（vite.config.ts から呼ぶ）。
  *   /                 トップ（紙とメモ → アプリの画面に変わる最初の画面、代表作、できること、進め方、人となり、ほかの作品、連絡先）
  *   /work/<slug>/     作品のケーススタディ（シフトアプリ・模擬店会計・Hand Chess）
- *   /cinema/          試作：映画館に見立てた入口（cinema.ts）
- *   /cinema/intro/<slug>/  試作：スクリーンに映す作品の紹介サイト（intro.ts）
  */
 import { buildDots } from '../lib/dots';
-import { cinemaPage } from './cinema';
-import { introPages } from './intro';
 import { type Shot, type Story, type Track, process, profile, site, siteNotes, skills, stories, tracks } from './data';
 
 export const esc = (s: string) =>
@@ -279,7 +275,7 @@ function casePage(st: Story, i: number): Page {
 }
 
 export function pages(): Page[] {
-  return [home(), ...stories.map(casePage), cinemaPage(), ...introPages()];
+  return [home(), ...stories.map(casePage)];
 }
 
 /** シェル（index.html）に、ページの中身を差し込む */
