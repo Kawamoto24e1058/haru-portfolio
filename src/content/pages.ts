@@ -3,9 +3,11 @@
  *   /                 トップ（きっかけ → 仕組み、3つの作品、ほかの作品、作り方、人となり、連絡先）
  *   /work/<slug>/     作品のケーススタディ（シフトアプリ・模擬店会計・Hand Chess）
  *   /cinema/          試作：映画館に見立てた入口（cinema.ts）
+ *   /cinema/intro/<slug>/  試作：スクリーンに映す作品の紹介サイト（intro.ts）
  */
 import { buildDots } from '../lib/dots';
 import { cinemaPage } from './cinema';
+import { introPages } from './intro';
 import { type Shot, type Story, type Track, pillars, process, profile, site, siteNotes, skills, stories, tracks } from './data';
 
 export const esc = (s: string) =>
@@ -287,7 +289,7 @@ function casePage(st: Story, i: number): Page {
 }
 
 export function pages(): Page[] {
-  return [home(), ...stories.map(casePage), cinemaPage()];
+  return [home(), ...stories.map(casePage), cinemaPage(), ...introPages()];
 }
 
 /** シェル（index.html）に、ページの中身を差し込む */

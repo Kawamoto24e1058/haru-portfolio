@@ -49,7 +49,8 @@ function sitePages(): Plugin {
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'none'",
-        "frame-ancestors 'none'",
+        // 紹介サイト（/cinema/intro/）を、同じサイトのスクリーンに映すため 'self' だけ許可
+        "frame-ancestors 'self'",
       ].join('; ');
       // Vercel 用：同じヘッダーを vercel.json に書き出す（Vercel はビルド前にこのファイルを読むため、変わったらコミットする）
       const common = [

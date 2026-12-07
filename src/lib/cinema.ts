@@ -220,10 +220,12 @@ export function initCinema() {
     if (!card || !url) return;
     const f = document.createElement('iframe');
     f.src = url;
-    f.title = `${card.dataset.title}（作品のサイト）`;
+    const intro = card.dataset.kind === 'intro';
+    f.title = `${card.dataset.title}（${intro ? '紹介サイト' : '作品のサイト'}）`;
     f.referrerPolicy = 'no-referrer';
     // 作品のサイトから、このページ自体を移動させない
-    f.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox');
+    // 紹介サイトだけは、押したリンクで読むモードのページへ画面ごと移れるようにする
+    f.setAttribute('sandbox', `allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox${intro ? ' allow-top-navigation-by-user-activation' : ''}`);
     f.allow = '';
     liveEl.replaceChildren(f);
     liveEl.hidden = false;

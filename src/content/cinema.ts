@@ -130,13 +130,9 @@ function card(f: Film) {
   const t = track(f.slug);
   const l = live[f.slug];
   const s = t.shots?.find((x) => !x.tall) ?? t.shots?.[0];
-  const host = l ? new URL(l.url).host : '';
-  const action = !l ? '' : l.frame
-    ? `<button type="button" class="card-play" data-play="${f.slug}"><span aria-hidden="true">▶ </span>スクリーンで動かす</button>
-      <p class="card-note">押すと、作品のサイト（${esc(host)}）を読み込みます。${l.note ? esc(l.note) : ''}</p>`
-    : `<p class="card-note is-no">${esc(l.why ?? '')}</p>
-      <p class="card-links"><a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">新しいタブで開く<span aria-hidden="true"> ↗</span>${NEW_TAB}</a></p>`;
-  return `<div class="card" data-card="${f.slug}" data-url="${l?.frame ? esc(l.url) : ''}" data-lit-n="${f.aud.lit}" data-title="${esc(t.title)}" hidden>
+  const action = !l ? '' : `<button type="button" class="card-play" data-play="${f.slug}"><span aria-hidden="true">▶ </span>スクリーンで動かす</button>
+      <p class="card-note">${esc(l.note)}</p>`;
+  return `<div class="card" data-card="${f.slug}" data-url="${l ? esc(l.url) : ''}" data-kind="${l?.kind ?? ''}" data-lit-n="${f.aud.lit}" data-title="${esc(t.title)}" hidden>
   ${s ? `<img class="card-bg" src="${s.src}" alt="" width="${s.w}" height="${s.h}" loading="lazy" decoding="async">` : ''}
   <div class="card-in">
     <p class="rk">上映作品 ${f.no}</p>
@@ -146,7 +142,7 @@ function card(f: Film) {
     ${action}
   </div>
   <template class="say"><b>${esc(f.aud.note)}</b>${f.aud.quote ? `<span>「${esc(f.aud.quote)}」<small>${esc(f.aud.who ?? '')}</small></span>` : ''}</template>
-  <template class="cap"><b>${esc(t.title)}</b><span>${esc(t.badges.join('・'))}</span><span>コードは AI、企画・設計・判断は自分</span><a href="/work/${f.slug}/">詳しく読む</a>${l ? `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">新しいタブで開く<span aria-hidden="true"> ↗</span>${NEW_TAB}</a>` : ''}</template>
+  <template class="cap"><b>${esc(t.title)}</b><span>${esc(t.badges.join('・'))}</span><span>コードは AI、企画・設計・判断は自分</span><a href="/work/${f.slug}/">詳しく読む</a>${l ? `<a href="${esc(l.real)}" target="_blank" rel="noopener noreferrer">${l.kind === 'intro' ? '実物を新しいタブで開く' : '新しいタブで開く'}<span aria-hidden="true"> ↗</span>${NEW_TAB}</a>` : ''}</template>
 </div>`;
 }
 
