@@ -1,6 +1,5 @@
 /** 描画の負荷を測り、品質を自動で落とす */
 export type Quality = 0 | 1 | 2;
-export const QUALITY_LABEL = ['低（目盛り・残像なし、倍率1）', '中（倍率1.5まで）', '高（倍率2まで）'];
 
 export const perf = {
   quality: 2 as Quality,
@@ -9,7 +8,6 @@ export const perf = {
   /** 1フレームの描画処理にかかった時間（ms） */
   work: 0,
   dpr: 1,
-  state: '待機中',
   frames: [] as number[],
 };
 
@@ -35,16 +33,6 @@ export function frame(now: number, work: number) {
     slow = 0;
     qListeners.forEach((f) => f());
   }
-}
-
-export function idle() {
-  last = 0;
-  perf.frames.length = 0;
-}
-
-export function currentFps(now = performance.now()) {
-  while (perf.frames.length && now - perf.frames[0] > 1000) perf.frames.shift();
-  return perf.frames.length;
 }
 
 /** 低スペックの手がかりがあれば、最初から品質を下げておく */

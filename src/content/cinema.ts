@@ -68,7 +68,7 @@ function ticket() {
     <div class="tk-main">
       <p class="tk-kind"><span>入場券</span><span class="tk-en" aria-hidden="true">ADMIT ONE</span></p>
       <p class="tk-who"><b>${esc(site.name)}</b>${esc(site.affiliation)}</p>
-      <h1 class="tk-h" id="tk-h"><span>紙と手作業の「困った」を、</span><span>迷わず使えるアプリに。</span></h1>
+      <h1 class="tk-h" id="tk-h"><span>現場の困りごとを聞いて、</span><span>実際に使われるアプリにする。</span></h1>
       <p class="tk-axis">課題解決・DX ／ 使いやすさ（UI/UX）</p>
       <dl class="tk-fields">${TICKET_FIELDS.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       <p class="tk-role">志望　${esc(site.roles.replace(' を志望', ''))}</p>

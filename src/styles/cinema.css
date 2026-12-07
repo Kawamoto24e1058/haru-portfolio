@@ -332,7 +332,6 @@ body[data-page="cinema"] { background: #0C0A09; }
 }
 .card-play:hover, .card-play:focus-visible { background: #F4D9A8; outline: 2px solid #F4EEE2; outline-offset: 4px; }
 .card-note { max-width: 60ch; font-size: max(12px, 1.3cqi); color: #CFC4B2; }
-.card-note.is-no { margin-top: 1.2cqi; padding: .8cqi 1.6cqi; border: 1px solid rgba(232, 190, 122, .4); }
 .card-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 1cqi 3cqi; font-size: max(13px, 1.7cqi); font-weight: 700; }
 .card a { color: inherit; text-underline-offset: .25em; }
 .card.is-run { visibility: hidden; }
@@ -381,7 +380,6 @@ body[data-page="cinema"] { background: #0C0A09; }
   filter: blur(5px); transition: opacity .4s, --hs .2s;
 }
 .hand.is-on { opacity: 1; }
-.hand.is-grip { --hs: .7; }
 
 /* スマホ縦：スクリーンを縦長に。ウィンドウはスクリーンいっぱいに開く */
 @media (max-aspect-ratio: 4 / 5) {

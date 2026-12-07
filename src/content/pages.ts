@@ -1,6 +1,6 @@
 /**
  * 各ページの HTML をビルド時に作る（vite.config.ts から呼ぶ）。
- *   /                 トップ（きっかけ → 仕組み、3つの作品、ほかの作品、作り方、人となり、連絡先）
+ *   /                 トップ（紙とメモ → アプリの画面に変わる最初の画面、代表作、できること、進め方、人となり、ほかの作品、連絡先）
  *   /work/<slug>/     作品のケーススタディ（シフトアプリ・模擬店会計・Hand Chess）
  *   /cinema/          試作：映画館に見立てた入口（cinema.ts）
  *   /cinema/intro/<slug>/  試作：スクリーンに映す作品の紹介サイト（intro.ts）
@@ -8,7 +8,7 @@
 import { buildDots } from '../lib/dots';
 import { cinemaPage } from './cinema';
 import { introPages } from './intro';
-import { type Shot, type Story, type Track, pillars, process, profile, site, siteNotes, skills, stories, tracks } from './data';
+import { type Shot, type Story, type Track, process, profile, site, siteNotes, skills, stories, tracks } from './data';
 
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -57,38 +57,28 @@ function pinnedShot(st: Story, t: Track) {
 // =========================================================
 // トップ
 // =========================================================
-/** 右側で粒が組み変わる順番：困った → 3つの作品 → 仕組み。作品の場面では、集まりきると本物の画面写真に切り替わる */
-const KX = [
-  { label: '人の「困った」から始めて' },
-  { label: 'CASE 01 シフトアプリ' },
-  { label: 'CASE 02 模擬店会計' },
-  { label: 'CASE 03 Hand Chess' },
-  { label: '使われる仕組みに' },
+/**
+ * 最初の画面：「紙とメモ → アプリの画面」に、このページ自体が変わる。
+ * 中身（文章と数字）は紙のときもアプリのときも同じ。変わるのは見せ方だけ。
+ * JS が無いとき・演出オフのときは、最初からアプリの状態で出す。
+ */
+const DX_NOTES = [
+  { k: '課題解決', v: '紙で約5日 → 1つのアプリに', s: 'シフトアプリ（アルバイト先の焼肉店）' },
+  { k: 'DX・運用', v: '約10人が、約4か月使っている', s: 'シフトアプリ' },
+  { k: '現場の声', v: '「ミスが明らかに減った」', s: '模擬店会計（文化祭・3日間・2店舗）' },
+  { k: '使いやすさ', v: '情報を減らし、分けて見せる', s: 'どの作品でも、画面づくりで守っていること' },
 ];
-const KX_SHOTS = ['/shots/shift-admin.webp', '/shots/mogiten.webp', '/shots/handchess.webp'];
 
-/** 最初の画面：誰で、何ができて、その根拠は何か。粒の動きは右側の脇役 */
 function hero() {
-  return `<section class="hero" id="hero" aria-labelledby="hero-h">
-  <div class="hero-in">
-    <div class="hero-info">
-      <p class="hero-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span><span>${esc(site.roles)}</span></p>
-      <h1 class="hero-h" id="hero-h"><span>現場の「困った」を聞いて、</span><span>AIと一緒に、</span><span>使われるまで作りきる。</span></h1>
-      <ul class="pillars">${pillars.map((x) => `<li class="pillar">
-        <p class="pillar-k">${esc(x.key)}<span>${esc(x.title)}</span></p>
-        <p class="pillar-n">${esc(x.num)}</p>
-        <p class="pillar-d">${esc(x.note)}</p>
-      </li>`).join('')}</ul>
-    </div>
-    <figure class="kx" id="kx" aria-hidden="true">
-      <div class="kx-stage">
-        <canvas class="kx-canvas" id="kx-canvas"></canvas>
-        ${KX_SHOTS.map((src, i) => `<img class="kx-shot" data-i="${i + 1}" src="${src}" alt="" width="1200" height="750" loading="lazy" decoding="async">`).join('')}
-      </div>
-      <figcaption class="kx-cap"><span class="kx-dots">${KX.map((k, i) => `<i data-i="${i}" data-label="${esc(k.label)}"></i>`).join('')}</span><span id="kx-label">${esc(KX[0].label)}</span></figcaption>
-    </figure>
+  return `<section class="dx" id="hero" aria-labelledby="hero-h">
+  <div class="dx-board">
+    <div class="dx-bar" aria-hidden="true"><span class="dx-paper-only">メモ（整理前）</span><span class="dx-app-only">ポートフォリオ</span><span class="dx-st"><span class="dx-paper-only">手書き・バラバラ</span><span class="dx-app-only">整理ずみ</span></span></div>
+    <p class="dx-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span><span>${esc(site.roles)}</span></p>
+    <h1 class="dx-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span>実際に<em>使われる</em>アプリにする。</span></h1>
+    <ul class="dx-notes">${DX_NOTES.map((n, i) => `<li class="dx-n" data-i="${i + 1}"><p class="dx-k">${esc(n.k)}</p><p class="dx-v">${esc(n.v)}</p><p class="dx-s">${esc(n.s)}</p></li>`).join('')}</ul>
+    <p class="dx-cta"><a class="btn dx-go" href="#work">代表作を見る<span aria-hidden="true">↓</span></a><button type="button" class="dx-tog" id="dx-tog" aria-pressed="true" hidden>紙に戻して見る</button></p>
   </div>
-  <p class="hero-next"><a href="#work">代表作を見る<span aria-hidden="true">↓</span></a></p>
+  <p class="dx-cap"><span class="dx-paper-only">このページも、紙とメモから始まります。</span><span class="dx-app-only">紙とメモを、1つの画面に整理しました。作品でやってきたことと同じです。</span></p>
   ${memo(siteNotes.hero)}
 </section>`;
 }
