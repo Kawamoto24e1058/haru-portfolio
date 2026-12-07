@@ -1,5 +1,7 @@
 import './styles/main.css';
+import './styles/cinema.css';
 import { Band } from './lib/band';
+import { initCinema } from './lib/cinema';
 import { type Box, type Shape, Particles } from './lib/particles';
 import { RANGE_DAYS, buildDots } from './lib/dots';
 import { isMotionOff, onMotion, setMotionOff } from './lib/motion';
@@ -158,6 +160,7 @@ if (page === 'home') {
   if (document.readyState === 'complete') later(); else addEventListener('load', later, { once: true });
   initBand();
 }
+if (page === 'cinema') initCinema();
 initPins();
 initReveal();
 

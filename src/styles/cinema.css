@@ -1,0 +1,336 @@
+/* =========================================================
+   試作：映画館
+   VOICE   開演前の小さな映画館。静かで、映写の光だけが動く
+   IDEA    ポートフォリオのすべてを、映写機の光でスクリーンに映す
+   PICTURE 入場券をもぎる → 幕が開く → 客席の頭の上を光が通り、スクリーンに映る
+   COLOUR  場内の黒 #0C0A09／スクリーンの生成り #ECE4D4／幕の深紅 #6A161B（幕と小さな印だけ）
+           ／映写の光は暖かい白。作品の画面写真だけ本物の色
+   TYPE    Zen Kaku Gothic New。スクリーンの中の文字はスクリーンの幅に比例（cqi）
+   ========================================================= */
+body[data-page="cinema"] .top,
+body[data-page="cinema"] .foot { display: none; }
+body[data-page="cinema"] { background: #0C0A09; }
+
+.cn {
+  --house: #0C0A09;
+  --paper: #ECE4D4;
+  --ink2: #1C1714;
+  --red: #6A161B;
+  --red-ink: #7E1F25;   /* 生成りの上で 7.4:1 */
+  --amber: #E8BE7A;     /* 黒の上で 11:1 */
+  --cn-sub: #B5AA99;    /* 黒の上で 8.5:1 */
+  color: #F1EADC;
+}
+
+/* ---------- 上の帯 ---------- */
+.cn-bar {
+  position: fixed; inset: 0 0 auto; z-index: 20; display: flex; align-items: center; justify-content: space-between;
+  height: 56px; padding: 0 clamp(16px, 3vw, 32px); pointer-events: none;
+}
+.cn-bar > * { pointer-events: auto; }
+.cn-logo { font-weight: 700; letter-spacing: .14em; text-decoration: none; font-size: 14px; }
+.cn-tools { display: flex; gap: 6px; }
+.cn-tool {
+  padding: 6px 12px; font-size: 12px; letter-spacing: .08em; color: var(--cn-sub); text-decoration: none;
+  background: none; border: 1px solid rgba(241, 234, 220, .2); cursor: pointer;
+}
+.cn-tool:hover { color: #F1EADC; border-color: rgba(241, 234, 220, .5); }
+.cn-tool[aria-pressed="true"] { color: var(--house); background: #F1EADC; }
+
+/* ---------- 入口と場内（JS があるときだけ重ねて切り替える） ---------- */
+.js .cn-entry, .js .cn-theater { position: fixed; inset: 0; transition: opacity .7s ease, visibility .7s; }
+.js .cn[data-scene="entry"] .cn-theater,
+.js .cn[data-scene="theater"] .cn-entry { opacity: 0; visibility: hidden; }
+.motion-off .cn-entry, .motion-off .cn-theater { transition: none; }
+
+/* =========================================================
+   入口：入場券
+   ========================================================= */
+.cn-entry {
+  display: grid; place-items: center; align-content: center; gap: 22px; padding: 72px 16px 32px; min-height: 100svh;
+  background: radial-gradient(60% 55% at 50% 45%, #2A221C 0%, #14110F 55%, var(--house) 100%);
+}
+.tk {
+  --cut: 14px;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) clamp(120px, 20%, 190px);
+  width: min(900px, 100%); color: var(--ink2);
+  filter: drop-shadow(0 30px 50px rgba(0, 0, 0, .55));
+  transition: transform .6s var(--ease), opacity .6s;
+}
+.tk-main, .tk-stub {
+  background:
+    repeating-linear-gradient(0deg, rgba(60, 40, 20, .025) 0 1px, transparent 1px 3px),
+    linear-gradient(160deg, #F4EDDF, #E7DDC9);
+}
+.tk-main {
+  padding: clamp(20px, 3.4vw, 40px) clamp(20px, 3.6vw, 44px);
+  /* 四隅を丸く切り欠く */
+  -webkit-mask: radial-gradient(circle var(--cut) at 0 0, transparent 98%, #000) top left / 51% 51% no-repeat,
+                radial-gradient(circle var(--cut) at 0 100%, transparent 98%, #000) bottom left / 51% 51% no-repeat,
+                radial-gradient(circle var(--cut) at 100% 0, transparent 98%, #000) top right / 51% 51% no-repeat,
+                radial-gradient(circle var(--cut) at 100% 100%, transparent 98%, #000) bottom right / 51% 51% no-repeat;
+          mask: radial-gradient(circle var(--cut) at 0 0, transparent 98%, #000) top left / 51% 51% no-repeat,
+                radial-gradient(circle var(--cut) at 0 100%, transparent 98%, #000) bottom left / 51% 51% no-repeat,
+                radial-gradient(circle var(--cut) at 100% 0, transparent 98%, #000) top right / 51% 51% no-repeat,
+                radial-gradient(circle var(--cut) at 100% 100%, transparent 98%, #000) bottom right / 51% 51% no-repeat;
+}
+.tk-kind { display: flex; align-items: center; gap: 14px; font-size: 12px; letter-spacing: .3em; }
+.tk-kind span:first-child { padding: 3px 10px; color: #F4EDDF; background: var(--red); letter-spacing: .3em; }
+.tk-en { color: #6B5F52; font-weight: 700; }
+.tk-who { margin-top: 18px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; font-size: 13px; color: #4A4038; }
+.tk-who b { font-size: 18px; letter-spacing: .14em; color: var(--ink2); }
+.tk-h { margin-top: 10px; font-weight: 700; font-size: clamp(22px, 3.3vw, 40px); line-height: 1.45; letter-spacing: .02em; }
+.tk-h span { display: block; }
+.tk-fields {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 22px;
+  border-top: 1px solid rgba(28, 23, 20, .35); border-bottom: 1px solid rgba(28, 23, 20, .35);
+}
+.tk-fields > div { padding: 10px 12px 12px 0; }
+.tk-fields > div + div { padding-left: 12px; border-left: 1px dashed rgba(28, 23, 20, .3); }
+.tk-fields dt { font-size: 11px; letter-spacing: .2em; color: var(--red-ink); font-weight: 700; }
+.tk-fields dd { margin: 2px 0 0; font-weight: 700; font-size: clamp(13px, 1.5vw, 17px); line-height: 1.5; }
+.tk-role { margin-top: 12px; font-size: 12px; color: #4A4038; letter-spacing: .06em; }
+
+.tk-stub {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 24px 12px; text-align: center; border-left: 2px dashed rgba(28, 23, 20, .35);
+  cursor: grab; touch-action: none; user-select: none;
+  transform: translate(var(--dx, 0), var(--dy, 0)) rotate(var(--rot, 0deg)); transform-origin: 0 100%;
+  -webkit-mask: radial-gradient(circle var(--cut) at 100% 0, transparent 98%, #000) top / 100% 51% no-repeat,
+                radial-gradient(circle var(--cut) at 100% 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+          mask: radial-gradient(circle var(--cut) at 100% 0, transparent 98%, #000) top / 100% 51% no-repeat,
+                radial-gradient(circle var(--cut) at 100% 100%, transparent 98%, #000) bottom / 100% 51% no-repeat;
+}
+.tk-stub:active { cursor: grabbing; }
+.tk-stub-k { font-size: 11px; letter-spacing: .24em; color: #6B5F52; }
+.tk-stub-n { font-weight: 700; font-size: clamp(30px, 4vw, 46px); line-height: 1.1; margin-bottom: 8px; }
+.tk-stub-n small { font-size: 13px; margin-left: 2px; }
+.tk-tear {
+  margin-top: 8px; padding: 10px 14px; font-weight: 700; font-size: 14px; letter-spacing: .08em;
+  color: #F4EDDF; background: var(--ink2); border: 0; cursor: pointer;
+}
+.tk-tear:hover { background: var(--red); }
+.tk-tear:focus-visible { outline: 2px solid var(--ink2); outline-offset: 3px; }
+.cn-hint { font-size: 12px; letter-spacing: .12em; color: var(--cn-sub); }
+
+/* もぎった後：半券は落ち、券は場内へ吸い込まれる */
+.tk.is-torn .tk-stub { transition: transform .6s cubic-bezier(.5, 0, .9, .4), opacity .6s; transform: translate(60px, 50vh) rotate(28deg); opacity: 0; }
+.tk.is-torn .tk-main { transition: transform .6s var(--ease), opacity .5s .1s; transform: translateY(-14px) scale(.97); opacity: 0; }
+
+/* =========================================================
+   場内
+   ========================================================= */
+.cn-theater {
+  overflow: hidden;
+  background:
+    radial-gradient(70% 50% at 50% 38%, #1C1714 0%, transparent 70%),
+    linear-gradient(#100D0C, var(--house));
+}
+.beam { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; mix-blend-mode: screen; }
+
+.stage {
+  position: absolute; z-index: 2; left: 50%; top: max(64px, 8svh);
+  width: min(1080px, 88vw, (100svh - 250px) * 16 / 9);
+  aspect-ratio: 16 / 9; transform: translateX(-50%);
+}
+.screen {
+  position: absolute; inset: 0; overflow: hidden; container-type: size;
+  background: #15110F; color: var(--ink2);
+  box-shadow: 0 0 0 1px rgba(241, 234, 220, .06);
+  transition: background .8s, box-shadow .8s, opacity .26s, filter .26s;
+}
+.stage.is-open .screen { background: var(--paper); box-shadow: 0 0 90px 10px rgba(255, 236, 205, .1), 0 0 0 1px rgba(255, 236, 205, .2); }
+/* 映写のわずかな明るさの揺れ */
+.stage.is-open .screen::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 3;
+  background: radial-gradient(120% 120% at 50% 50%, transparent 60%, rgba(40, 28, 18, .22) 100%);
+  animation: cn-flick 3.2s steps(1) infinite;
+}
+@keyframes cn-flick { 0%, 100% { opacity: 1; } 31% { opacity: .82; } 33% { opacity: 1; } 71% { opacity: .9; } 72% { opacity: 1; } }
+.motion-off .stage.is-open .screen::after { animation: none; }
+.screen.is-swap { opacity: .15; filter: brightness(1.6) blur(1px); }
+
+/* 幕：閉じているときはスクリーンを覆い、開くと左右へ寄る */
+.curtain {
+  position: absolute; z-index: 4; top: -6%; bottom: -10%; width: 52%;
+  background:
+    linear-gradient(rgba(0, 0, 0, .55), transparent 18%, transparent 80%, rgba(0, 0, 0, .5)),
+    repeating-linear-gradient(90deg, #3E0D10 0, #74191F 14px, #8A2228 20px, #5A1217 30px, #3E0D10 40px);
+  transition: transform 1.4s cubic-bezier(.7, 0, .2, 1);
+}
+.curtain.is-l { left: -2%; box-shadow: 10px 0 30px rgba(0, 0, 0, .5); }
+.curtain.is-r { right: -2%; box-shadow: -10px 0 30px rgba(0, 0, 0, .5); }
+.stage.is-open .curtain.is-l { transform: translateX(-100%); }
+.stage.is-open .curtain.is-r { transform: translateX(100%); }
+.motion-off .curtain { transition: none; }
+
+/* 客席：頭の影の上を光が通る */
+.seats {
+  position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 22svh; pointer-events: none;
+  background:
+    radial-gradient(26px 34px at 50% 100%, #050403 96%, transparent) 0 30px / 74px 64px repeat-x,
+    radial-gradient(24px 30px at 50% 100%, #070505 96%, transparent) 37px 6px / 74px 60px repeat-x,
+    linear-gradient(transparent 64px, #050403 64px);
+}
+
+/* フィルムの頭の数字（最初の1回だけ）：円を針が回る */
+.leader { position: absolute; inset: 0; z-index: 2; display: none; place-items: center; background: #2A2420; }
+.leader::before, .leader::after { content: ''; position: absolute; background: rgba(236, 228, 212, .35); }
+.leader::before { left: 0; right: 0; top: 50%; height: 1px; }
+.leader::after { top: 0; bottom: 0; left: 50%; width: 1px; }
+.leader span {
+  width: 56cqh; aspect-ratio: 1; border-radius: 50%; border: .5cqh solid rgba(236, 228, 212, .7);
+  background: conic-gradient(rgba(236, 228, 212, .45) var(--sweep, 0deg), transparent 0);
+  animation: cn-sweep .7s linear 3;
+}
+@property --sweep { syntax: '<angle>'; initial-value: 0deg; inherits: false; }
+@keyframes cn-sweep { to { --sweep: 360deg; } }
+.screen.is-leader .leader { display: grid; }
+.screen.is-leader .reel { visibility: hidden; }
+
+/* =========================================================
+   スクリーンの中身（文字の大きさはスクリーンの幅に比例）
+   ========================================================= */
+.reel { position: absolute; inset: 0; }
+.cut { position: absolute; inset: 0; display: none; padding: 6cqi 7cqi; }
+.cut.is-on { display: flex; flex-direction: column; justify-content: center; animation: cn-in .5s ease both; }
+@keyframes cn-in { from { opacity: 0; filter: brightness(1.8); } to { opacity: 1; filter: none; } }
+.motion-off .cut.is-on { animation: none; }
+.cut a { color: inherit; }
+.rk { font-size: 1.5cqi; font-weight: 700; letter-spacing: .3em; color: var(--red-ink); }
+
+/* プログラム */
+.cut-prog { justify-content: center; }
+.prog { margin-top: 2cqi; border-top: 1px solid rgba(28, 23, 20, .3); }
+.prog li { border-bottom: 1px solid rgba(28, 23, 20, .3); }
+.prog a {
+  display: grid; grid-template-columns: 6cqi minmax(0, 1fr) auto; grid-template-areas: 'no t meta' 'no tag meta';
+  align-items: baseline; column-gap: 2cqi; padding: 1.6cqi 1cqi; text-decoration: none; transition: background .2s, padding .2s;
+}
+.prog a:hover, .prog a:focus-visible { background: rgba(28, 23, 20, .07); padding-left: 2cqi; }
+.prog-no { grid-area: no; font-size: 2.4cqi; font-weight: 700; color: var(--red-ink); }
+.prog-t { grid-area: t; font-size: 3.6cqi; font-weight: 700; line-height: 1.3; }
+.prog-tag { grid-area: tag; font-size: 1.7cqi; color: #4A4038; }
+.prog-meta { grid-area: meta; font-size: 1.4cqi; color: #4A4038; text-align: right; }
+.prog .is-sub .prog-t { font-size: 2.4cqi; }
+
+/* 作品のタイトル */
+.cut-title { align-items: center; text-align: center; }
+.ct-h { margin-top: 1.4cqi; font-size: 8cqi; font-weight: 700; line-height: 1.15; letter-spacing: .04em; }
+.ct-tag { margin-top: 1.8cqi; font-size: 2.6cqi; font-weight: 700; }
+.ct-lead { margin-top: 1.2cqi; font-size: 1.8cqi; color: #4A4038; }
+
+/* 幕（画面写真と字幕）：映っているのはフィルムなので、地は暗く */
+.reel .cut:not(.cut-title, .cut-split, .cut-prog, .cut-rec, .cut-next) { background: #100D0B; color: #F4EEE2; padding: 0; justify-content: flex-end; }
+.sc-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.sc-img.is-tall { padding: 2cqi 0 14cqi; }
+.cut:has(.sc-img:not(.is-tall)) .sc-img { object-fit: cover; object-position: top; opacity: .9; }
+.sub {
+  position: relative; z-index: 1; margin: 0 auto 3.6cqi; max-width: 80%; text-align: center;
+  font-size: 2.3cqi; font-weight: 700; line-height: 1.6; color: #fff;
+  text-shadow: 0 0 .3em #000, 0 0 .8em #000, 0 0 1.4em rgba(0, 0, 0, .8);
+}
+.cut:has(.sc-img) .sub::before {
+  content: ''; position: absolute; inset: -3cqi -100vw -4cqi; z-index: -1;
+  background: linear-gradient(transparent, rgba(0, 0, 0, .78) 45%);
+}
+.sub-act { display: block; margin-bottom: .6cqi; font-size: 1.4cqi; letter-spacing: .3em; color: var(--amber); }
+.cut.is-text { justify-content: center; }
+.cut.is-text .sub { font-size: 3.2cqi; margin: 0 auto; max-width: 74%; }
+
+/* 分担 */
+.split2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3cqi; margin-top: 2.4cqi; }
+.split2 > div { padding: 2cqi 2.4cqi; border: 1px solid rgba(28, 23, 20, .3); }
+.split2 > div:first-child { background: var(--ink2); color: var(--paper); border-color: var(--ink2); }
+.split2-h { font-size: 1.5cqi; letter-spacing: .2em; font-weight: 700; margin-bottom: 1cqi; opacity: .8; }
+.split2 li { font-size: 2.4cqi; font-weight: 700; line-height: 1.7; }
+.split2-tech { margin-top: 2cqi; font-size: 1.5cqi; color: #4A4038; }
+.reel-links { display: flex; flex-wrap: wrap; gap: 1cqi 3cqi; margin-top: 2.4cqi; font-size: 1.8cqi; font-weight: 700; }
+.reel-links a { text-underline-offset: .25em; }
+
+/* 上映記録 */
+.rec-h { margin: 1.4cqi 0 3cqi; font-size: 4cqi; font-weight: 700; line-height: 1.4; }
+.rec-h b { color: var(--red-ink); font-size: 1.3em; }
+.screen .band { width: 100%; }
+.screen #band-canvas {
+  --dot: #1C1714; --label: #5B5046; --rule: rgba(28, 23, 20, .28); --head: #7E1F25;
+  height: 13cqi; outline-color: rgba(28, 23, 20, .25);
+}
+.screen .tip { top: auto; bottom: calc(100% + 8px); background: var(--ink2); color: var(--paper); }
+.screen .tip::before { top: auto; bottom: -5px; background: var(--ink2); }
+.screen .tip a { color: var(--paper); }
+.screen .tip time, .screen .tip .k { color: #C9BFAF; }
+.rec-note { margin-top: 2cqi; font-size: 1.4cqi; color: #4A4038; }
+
+/* 次回作 */
+.nx-h { margin-top: 1.4cqi; font-size: 6.4cqi; font-weight: 700; line-height: 1.3; }
+.nx-mail { margin-top: 2.4cqi; font-size: 2.2cqi; }
+.nx-cont {
+  position: absolute; right: 7cqi; bottom: 5cqi; font-size: 2.6cqi; font-weight: 700; letter-spacing: .4em; color: var(--red-ink);
+}
+.cut-next.is-on .nx-cont { animation: cn-cont 2.4s ease-in-out infinite; }
+@keyframes cn-cont { 50% { opacity: .35; } }
+.motion-off .cut-next.is-on .nx-cont { animation: none; }
+
+/* 操作 */
+.th-ctl {
+  position: absolute; z-index: 5; left: 50%; bottom: max(18px, 3svh); transform: translateX(-50%);
+  display: flex; align-items: center; gap: 8px; white-space: nowrap;
+}
+.th-btn {
+  min-width: 44px; min-height: 40px; padding: 8px 14px; font-size: 13px; letter-spacing: .06em; text-decoration: none;
+  color: #F1EADC; background: rgba(12, 10, 9, .7); border: 1px solid rgba(241, 234, 220, .25); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+}
+.th-btn:hover { border-color: rgba(241, 234, 220, .6); }
+.th-btn.is-main { color: var(--house); background: #F1EADC; border-color: #F1EADC; font-weight: 700; }
+.th-btn:disabled { opacity: .35; cursor: default; }
+.th-count { min-width: 8.5em; text-align: center; font-size: 12px; letter-spacing: .14em; color: var(--amber); }
+
+/* スマホ縦：スクリーンを縦長にして、文字を読める大きさに */
+@media (max-aspect-ratio: 4 / 5) {
+  .stage { width: 92vw; aspect-ratio: 3 / 4; top: 64px; }
+  .cut { padding: 7cqi 7cqi; }
+  .rk { font-size: 2.6cqi; }
+  .prog a { grid-template-columns: 8cqi minmax(0, 1fr); grid-template-areas: 'no t' 'no tag' 'no meta'; }
+  .prog-no { font-size: 4cqi; }
+  .prog-t { font-size: 5.6cqi; }
+  .prog-tag { font-size: 3.2cqi; }
+  .prog-meta { font-size: 2.8cqi; text-align: left; }
+  .prog .is-sub .prog-t { font-size: 4.4cqi; }
+  .ct-h { font-size: 11cqi; }
+  .ct-tag { font-size: 4.4cqi; }
+  .ct-lead { font-size: 3.4cqi; }
+  .sub { font-size: 4.2cqi; max-width: 88%; }
+  .sub-act { font-size: 2.8cqi; }
+  .cut.is-text .sub { font-size: 5.2cqi; }
+  .sc-img.is-tall { padding: 3cqi 0 30cqi; }
+  .cut:has(.sc-img:not(.is-tall)) .sc-img { object-fit: contain; object-position: 50% 30%; }
+  .split2 { grid-template-columns: 1fr; }
+  .split2-h { font-size: 2.8cqi; }
+  .split2 li { font-size: 4cqi; }
+  .split2-tech, .rec-note { font-size: 2.8cqi; }
+  .reel-links { font-size: 3.4cqi; }
+  .rec-h { font-size: 6cqi; }
+  .screen #band-canvas { height: 30cqi; }
+  .nx-h { font-size: 9cqi; }
+  .nx-mail { font-size: 3.6cqi; }
+  .nx-cont { font-size: 4cqi; }
+  .seats { height: 14svh; }
+  .tk { grid-template-columns: 1fr; }
+  .tk-stub { flex-direction: row; flex-wrap: wrap; gap: 4px 14px; border-left: 0; border-top: 2px dashed rgba(28, 23, 20, .35);
+    -webkit-mask: none; mask: none; transform-origin: 0 0; }
+  .tk-stub-n { margin: 0; font-size: 26px; }
+  .tk-tear { width: 100%; }
+  .tk-fields { grid-template-columns: 1fr; }
+  .tk-fields > div + div { padding-left: 0; border-left: 0; border-top: 1px dashed rgba(28, 23, 20, .3); }
+  .tk-fields > div { padding: 6px 0; display: flex; gap: 12px; align-items: baseline; }
+}
+
+/* JS が無いとき：すべてを順に並べて読めるようにする */
+html:not(.js) .cn-theater { position: relative; min-height: 0; }
+html:not(.js) .stage { position: relative; left: auto; top: auto; transform: none; width: auto; aspect-ratio: auto; margin: 24px; }
+html:not(.js) .screen { position: relative; container-type: inline-size; background: var(--paper); }
+html:not(.js) .reel, html:not(.js) .cut { position: relative; display: block; }
+html:not(.js) .reel[hidden] { display: block; }
+html:not(.js) .curtain, html:not(.js) .seats, html:not(.js) .beam, html:not(.js) .th-ctl, html:not(.js) .leader { display: none; }
