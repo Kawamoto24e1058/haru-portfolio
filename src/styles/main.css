@@ -65,6 +65,7 @@ mark.todo { background: repeating-linear-gradient(-45deg, #FFF3B0 0 6px, #FFE873
 }
 .tool-led { width: 7px; height: 7px; border-radius: 50%; background: var(--line); transition: background .2s; }
 .tool[aria-pressed='true'] .tool-led { background: var(--accent); }
+.tool-cinema { text-decoration: none; }
 .tool-notes[aria-pressed='true'] { border-color: var(--memo); color: var(--memo); }
 .tool-notes[aria-pressed='true'] .tool-led { background: var(--memo); }
 @media (max-width: 760px) {
