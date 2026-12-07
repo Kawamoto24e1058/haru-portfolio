@@ -1,7 +1,8 @@
 /**
  * 試作「映画館」の動き。
- *   入口（入場券）→ 映写室（缶を映写機に掛ける）→ スクリーン（フィルムを手で引いて送る）
- * 場面は URL のハッシュで決める：#booth（映写室）、#next（次回作）、#shift など（上映）。ブラウザの「戻る」も効く。
+ *   入口（入場券）→ 映写室（缶を映写機に掛ける）→ スクリーン（近づくと仮想デスクトップ。ウィンドウを開いて動かす）
+ * 場面は URL のハッシュで決める：#booth（映写室）、#desk（スクリーン）、#next（次回作を開く）、#shift など（作品を開く）。
+ * ブラウザの「戻る」も効く。
  * 映写室は、PC（マウス・広い画面・WebGL あり・演出オン）だけ立体。それ以外は同じ中身を平面で見せる。
  */
 import { isMotionOff, onMotion, setMotionOff } from './motion';
@@ -67,7 +68,6 @@ export function initCinema() {
   const tip = $('bo-tip');
   const shelf = $('bo-shelf');
   const shelfItems = [...shelf.querySelectorAll<HTMLElement>('.sc')];
-  const nextPanel = $('bo-next');
   let b3d: Booth3D | null = null;
   let tipPinned = false;
 
@@ -163,140 +163,213 @@ export function initCinema() {
   }
   const hint3D = 'フィルム缶を、窓ぎわの映写機までドラッグしてください（クリックでも上映）。';
 
-  function enterBooth(withNext: boolean) {
+  function enterBooth() {
     setScene('booth');
-    nextPanel.hidden = !withNext;
-    booth.classList.toggle('has-next', withNext);
     hintEl.textContent = wants3D() ? hint3D : hint0;
     ensure3D().then(() => { if (scene === 'booth' && b3d && booth.classList.contains('is-3d')) { b3d.reset(); b3d.start(); } });
-    if (withNext) $('nx-h').focus({ preventScroll: true });
-    else $('bo-h').focus({ preventScroll: true });
+    $('bo-h').focus({ preventScroll: true });
   }
 
   // =========================================================
-  // スクリーン：フィルムを手で引いて送る
+  // スクリーン：近づくと仮想デスクトップ。ウィンドウを開き、つかんで動かし、重ねる
   // =========================================================
+  const theater = scenes.theater;
   const stage = $('cn-stage');
   const screen = $('cn-screen');
-  const reels = new Map([...screen.querySelectorAll<HTMLElement>('.reel')].map((r) => [r.dataset.reel!, r]));
-  const strip = $('strip');
-  const stripIn = $('strip-in');
-  const stripHint = $('strip-hint');
+  const deskEl = $('desk');
+  const winsEl = $('dk-wins');
+  const nowEl = $('dk-now');
+  const tipEl = $('dk-tip');
+  const hand = $('hand');
+  const nearBtn = $('th-near');
   const heads = [...document.querySelectorAll<HTMLElement>('.aud-row i')];
   const say = $('aud-say');
-  let reel: HTMLElement | null = null;
-  let cuts: HTMLElement[] = [];
-  let cut = -1;
-  let p = 0, v = 0, sraf = 0;
-  let target: number | null = null;
-  let sdragging = false;
-  const GAP = 6;
-  const FW = () => (stripIn.firstElementChild as HTMLElement | null)?.offsetWidth ?? 120;
+  const wins = new Map([...winsEl.querySelectorAll<HTMLElement>('.win')].map((w) => [w.dataset.win!, w]));
+  const bySlug = new Map([...wins.values()].filter((w) => w.dataset.slug).map((w) => [w.dataset.slug!, w.dataset.win!]));
+  let zTop = 1;
+  let cascade = 0;
+  let flicker = 0;
+  let lastReact: HTMLElement | null | undefined;
+  const narrow = () => matchMedia('(max-aspect-ratio: 4 / 5), (max-width: 599px)').matches;
 
-  function layoutStrip() {
-    const step = FW() + GAP;
-    stripIn.style.setProperty('transform', `translateX(${strip.clientWidth / 2 - FW() / 2 - p * step}px)`);
+  /** 位置はスクリーンに対する割合（%）で持つ。スクリーンの大きさが変わっても崩れない */
+  function place(w: HTMLElement, x: number, y: number) {
+    const ww = (w.offsetWidth / (deskEl.clientWidth || 1)) * 100;
+    const wh = (w.offsetHeight / (winsEl.clientHeight || 1)) * 100;
+    x = Math.max(-ww + 12, Math.min(100 - 12, x));
+    // 置いた直後は、なるべくスクリーンの中に収める（つかんで動かすときは下へはみ出してもよい）
+    y = Math.max(0, Math.min(drag ? 100 - 8 : Math.max(0, 100 - wh), y));
+    w.dataset.x = String(x); w.dataset.y = String(y);
+    w.style.setProperty('--x', `${x}%`);
+    w.style.setProperty('--y', `${y}%`);
   }
-  function showCut(i: number) {
-    if (i === cut) return;
-    cut = i;
-    cuts.forEach((c, k) => c.classList.toggle('is-on', k === i));
-    stripIn.querySelectorAll('.fr').forEach((f, k) => f.classList.toggle('is-on', k === i));
-    stripIn.setAttribute('aria-valuenow', String(i));
-    stripIn.setAttribute('aria-valuetext', i === 0 ? 'タイトル' : i === cuts.length - 1 ? '分担' : `第${i}幕`);
-    flicker = 1;
-    // 最後の2つの幕（その後・分担）で、客席が灯る。灯る数は使った人数（分からないときは声の主の1人）
-    const lit = Number(reel?.dataset.lit ?? 0);
-    const on = i >= cuts.length - 2;
-    const n = on ? Math.max(1, lit) : 0;
+  function front(w: HTMLElement | null) {
+    wins.forEach((x) => x.classList.toggle('is-front', x === w));
+    if (w) w.style.setProperty('z-index', String(++zTop));
+    nowEl.textContent = w ? (w.querySelector('.win-h')?.textContent ?? '') : 'スクリーン';
+    react(w);
+  }
+  /** 客席：前に出ている作品を使った人の数だけ灯り、確認できた声を出す */
+  function react(w: HTMLElement | null) {
+    const t = w?.querySelector<HTMLTemplateElement>('template.say');
+    const n = t ? Math.max(1, Number(w!.dataset.lit ?? 0)) : 0;
     const start = Math.floor((heads.length - n) / 2);
     heads.forEach((h, k) => h.classList.toggle('is-lit', k >= start && k < start + n));
-    if (on) { say.replaceChildren(reel!.querySelector<HTMLTemplateElement>('template.say')!.content.cloneNode(true)); say.hidden = false; }
-    else say.hidden = true;
+    if (w === lastReact) return;
+    lastReact = w;
+    say.hidden = true;
+    if (t) { say.replaceChildren(t.content.cloneNode(true)); void say.offsetWidth; say.hidden = false; flicker = 1; }
   }
-  function animate() {
-    cancelAnimationFrame(sraf);
-    const tick = () => {
-      const max = cuts.length - 1;
-      if (target !== null) {
-        p += (target - p) * (isMotionOff() ? 1 : 0.18);
-        if (Math.abs(target - p) < 0.003) { p = target; target = null; }
-      } else if (Math.abs(v) > 0.004) {
-        p += v; v *= 0.9;
-      } else if (!sdragging) {
-        target = Math.round(p);
+  function topOpen(): HTMLElement | null {
+    let best: HTMLElement | null = null, z = -1;
+    wins.forEach((w) => { if (!w.hidden) { const k = Number(w.style.getPropertyValue('z-index') || 0); if (k > z) { z = k; best = w; } } });
+    return best;
+  }
+  function openWin(id: string, focus = true) {
+    const w = wins.get(id);
+    if (!w) return;
+    tipEl.classList.add('is-done');
+    if (w.hidden) {
+      w.hidden = false;
+      w.classList.remove('is-pop');
+      void w.offsetWidth;
+      w.classList.add('is-pop');
+      if (!w.dataset.x) {
+        const W = winsEl.clientWidth, H = winsEl.clientHeight;
+        const cx = 50 - (w.offsetWidth / W) * 50 + ((cascade % 5) - 2) * 3.2;
+        const cy = 50 - (w.offsetHeight / H) * 50 + ((cascade % 5) - 2) * 3.6 + 2;
+        cascade++;
+        place(w, cx, cy);
       }
-      if (p < 0) { p = 0; v = 0; }
-      if (p > max) { p = max; v = 0; }
-      layoutStrip();
-      showCut(Math.round(p));
-      const moving = target !== null || Math.abs(v) > 0.004 || sdragging;
-      screen.classList.toggle('is-run', sdragging || Math.abs(v) > 0.03);
-      if (moving) sraf = requestAnimationFrame(tick);
-    };
-    sraf = requestAnimationFrame(tick);
+    }
+    front(w);
+    if (focus) w.querySelector<HTMLElement>('.win-h')?.focus({ preventScroll: true });
   }
-  const goTo = (i: number) => { stripHint.classList.add('is-done'); target = Math.max(0, Math.min(cuts.length - 1, i)); v = 0; animate(); };
+  function closeWin(w: HTMLElement) {
+    w.hidden = true;
+    w.classList.remove('is-front');
+    const t = topOpen();
+    front(t);
+    (t?.querySelector<HTMLElement>('.win-h') ?? deskEl.querySelector<HTMLElement>(`.dk-ico[data-open="${w.dataset.win}"]`))?.focus({ preventScroll: true });
+    if (w.classList.contains('win-img')) w.remove(), wins.delete(w.dataset.win!);
+  }
 
-  let lx = 0, lt = 0;
-  strip.addEventListener('pointerdown', (e) => {
-    sdragging = true; lx = e.clientX; lt = performance.now(); v = 0; target = null;
-    strip.setPointerCapture(e.pointerId);
-    strip.classList.add('is-grab');
-    stripHint.classList.add('is-done');
-    animate();
+  // 画面写真は、別のウィンドウに大きく開く（作品のウィンドウと並べて見られる）
+  let imgN = 0;
+  function openImage(btn: HTMLElement) {
+    const id = `img-${btn.dataset.img}`;
+    if (!wins.has(id)) {
+      const w = document.createElement('section');
+      w.className = 'win win-img';
+      w.dataset.win = id;
+      w.setAttribute('role', 'dialog');
+      const hid = `w-img${++imgN}-h`;
+      w.setAttribute('aria-labelledby', hid);
+      const title = btn.dataset.title ?? '画面';
+      w.innerHTML = '<header class="win-bar"><h3 class="win-h" tabindex="-1"></h3><button type="button" class="win-x"><span aria-hidden="true">×</span></button></header><div class="win-body"><img decoding="async"></div>';
+      const h = w.querySelector('h3')!; h.id = hid; h.textContent = title;
+      w.querySelector('.win-x')!.setAttribute('aria-label', `${title}を閉じる`);
+      const im = w.querySelector('img')!;
+      im.src = btn.dataset.img!; im.alt = btn.dataset.alt ?? ''; im.width = Number(btn.dataset.w); im.height = Number(btn.dataset.h);
+      if (Number(btn.dataset.h) > Number(btn.dataset.w)) w.classList.add('is-tall');
+      w.hidden = true;
+      winsEl.append(w);
+      wins.set(id, w);
+    }
+    openWin(id);
+  }
+
+  deskEl.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const ico = t.closest<HTMLElement>('.dk-ico');
+    if (ico) { openWin(ico.dataset.open!); return; }
+    const x = t.closest<HTMLElement>('.win-x');
+    if (x) { closeWin(x.closest<HTMLElement>('.win')!); return; }
+    const shot = t.closest<HTMLElement>('.wk-shot');
+    if (shot) openImage(shot);
   });
-  strip.addEventListener('pointermove', (e) => {
-    if (!sdragging) return;
-    const now = performance.now();
-    const dp = -(e.clientX - lx) / (FW() + GAP);
-    p += dp;
-    v = (dp / Math.max(1, now - lt)) * 16;
-    lx = e.clientX; lt = now;
+  deskEl.addEventListener('focusin', (e) => {
+    const w = (e.target as HTMLElement).closest<HTMLElement>('.win');
+    if (w && !w.classList.contains('is-front')) front(w);
   });
-  const sEnd = () => { if (!sdragging) return; sdragging = false; strip.classList.remove('is-grab'); animate(); };
-  strip.addEventListener('pointerup', sEnd);
-  strip.addEventListener('pointercancel', sEnd);
-  let wheelT = 0;
-  scenes.theater.addEventListener('wheel', (e) => {
-    if (scene !== 'theater') return;
+
+  // ウィンドウを動かす：上の帯をつかむ。押したウィンドウは前に出る
+  let drag: { w: HTMLElement; sx: number; sy: number; x: number; y: number } | null = null;
+  deskEl.addEventListener('pointerdown', (e) => {
+    const w = (e.target as HTMLElement).closest<HTMLElement>('.win');
+    if (!w) return;
+    if (!w.classList.contains('is-front')) front(w);
+    const bar = (e.target as HTMLElement).closest('.win-bar');
+    if (!bar || (e.target as HTMLElement).closest('button') || narrow()) return;
     e.preventDefault();
-    stripHint.classList.add('is-done');
-    p += (Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY) / 380;
-    target = null; v = 0; sdragging = true;
-    animate();
-    clearTimeout(wheelT);
-    wheelT = window.setTimeout(() => { sdragging = false; animate(); }, 140);
-  }, { passive: false });
-  addEventListener('keydown', (e) => {
-    if (scene !== 'theater' || (e.target as HTMLElement).tagName === 'A') return;
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); goTo(Math.round(p) + 1); }
-    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); goTo(Math.round(p) - 1); }
-    else if (e.key === 'Home') goTo(0);
-    else if (e.key === 'End') goTo(cuts.length - 1);
-    else if (e.key === 'Escape') location.hash = 'booth';
+    drag = { w, sx: e.clientX, sy: e.clientY, x: Number(w.dataset.x), y: Number(w.dataset.y) };
+    (bar as HTMLElement).setPointerCapture(e.pointerId);
+    w.classList.add('is-drag');
+    hand.classList.add('is-grip');
   });
-  screen.addEventListener('click', (e) => { if (!(e.target as HTMLElement).closest('a')) goTo(Math.round(p) + 1); });
-  addEventListener('resize', () => { if (scene === 'theater') layoutStrip(); });
+  deskEl.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const r = winsEl.getBoundingClientRect();
+    place(drag.w, drag.x + ((e.clientX - drag.sx) / r.width) * 100, drag.y + ((e.clientY - drag.sy) / r.height) * 100);
+  });
+  const dragEnd = () => { if (!drag) return; drag.w.classList.remove('is-drag'); drag = null; hand.classList.remove('is-grip'); };
+  deskEl.addEventListener('pointerup', dragEnd);
+  deskEl.addEventListener('pointercancel', dragEnd);
+  deskEl.addEventListener('lostpointercapture', dragEnd);
+  // 帯をダブルクリックで、スクリーンいっぱいに広げる／戻す
+  deskEl.addEventListener('dblclick', (e) => {
+    if ((e.target as HTMLElement).closest('.win-bar') && !(e.target as HTMLElement).closest('button')) {
+      (e.target as HTMLElement).closest('.win')!.classList.toggle('is-max');
+    }
+  });
 
-  async function play(slug: string) {
-    const r = reels.get(slug);
-    if (!r) { location.hash = 'booth'; return; }
-    reels.forEach((x) => { x.hidden = x !== r; });
-    reel = r;
-    cuts = [...r.querySelectorAll<HTMLElement>('.cut')];
-    stripIn.replaceChildren(r.querySelector<HTMLTemplateElement>('template.frames')!.content.cloneNode(true));
-    stripIn.setAttribute('aria-valuemax', String(cuts.length - 1));
-    p = 0; v = 0; target = null; cut = -1;
-    stripHint.classList.remove('is-done');
-    stage.classList.remove('is-open');
-    setScene('theater');
-    layoutStrip();
-    showCut(0);
-    startBeam();
-    await wait(350);
-    stage.classList.add('is-open');
-    stripIn.focus({ preventScroll: true });
+  // 自分の手の影が、スクリーンに落ちる（光の中に立っている感じ）
+  screen.addEventListener('pointermove', (e) => {
+    if (e.pointerType !== 'mouse' || isMotionOff()) return;
+    const r = screen.getBoundingClientRect();
+    hand.style.setProperty('--hx', `${e.clientX - r.left}px`);
+    hand.style.setProperty('--hy', `${e.clientY - r.top}px`);
+    hand.classList.add('is-on');
+  });
+  screen.addEventListener('pointerleave', () => hand.classList.remove('is-on'));
+
+  // 近づく／席に戻る
+  function setNear(on: boolean) {
+    theater.classList.toggle('is-near', on);
+    nearBtn.setAttribute('aria-pressed', String(on));
+    nearBtn.textContent = on ? '客席に戻る' : 'スクリーンに近づく';
+    // 大きさが変わり終わってから、ウィンドウの位置を収め直す
+    setTimeout(() => wins.forEach((w) => { if (!w.hidden) place(w, Number(w.dataset.x), Number(w.dataset.y)); }), isMotionOff() ? 0 : 1150);
+  }
+  nearBtn.addEventListener('click', () => setNear(!theater.classList.contains('is-near')));
+
+  addEventListener('keydown', (e) => {
+    if (scene !== 'theater') return;
+    if (e.key === 'Escape') {
+      const t = topOpen();
+      if (t) { e.preventDefault(); closeWin(t); }
+      else location.hash = 'booth';
+    }
+  });
+
+  async function enterTheater(open: string | null) {
+    if (scene !== 'theater') {
+      wins.forEach((w) => { if (w.classList.contains('win-img')) { w.remove(); wins.delete(w.dataset.win!); } else { w.hidden = true; delete w.dataset.x; } });
+      cascade = 0;
+      front(null);
+      tipEl.classList.remove('is-done');
+      stage.classList.remove('is-open');
+      theater.classList.remove('is-near');
+      setScene('theater');
+      startBeam();
+      await wait(350);
+      stage.classList.add('is-open');
+      await wait(900);
+      setNear(true);
+      await wait(1100);
+    }
+    if (open) openWin(open);
+    else deskEl.querySelector<HTMLElement>('.dk-ico')?.focus({ preventScroll: true });
   }
 
   // ---------- 映写の光（客席の後ろからスクリーンへ） ----------
@@ -304,7 +377,6 @@ export function initCinema() {
   const bx = beam.getContext('2d')!;
   const motes = Array.from({ length: 160 }, () => ({ u: Math.random(), v: Math.random(), s: 0.4 + Math.random() * 1.3, ph: Math.random() * 6.28 }));
   let braf = 0;
-  let flicker = 0;
   function drawBeam(time: number) {
     const dpr = Math.min(devicePixelRatio || 1, 2);
     const w = beam.clientWidth, h = beam.clientHeight;
@@ -317,7 +389,7 @@ export function initCinema() {
     const ox = w / 2, oy = h + 30;
     const on = stage.classList.contains('is-open') ? 1 : 0.35;
     flicker *= 0.88;
-    const run = screen.classList.contains('is-run') ? 1 : 0;
+    const run = drag ? 1 : 0;
     const a = (0.085 + 0.015 * Math.sin(time / 70) * Math.sin(time / 23) + flicker * 0.06 + run * 0.04 * Math.random()) * on;
     const g = bx.createLinearGradient(ox, oy, ox, T);
     g.addColorStop(0, `rgba(255,238,210,${a * 2.4})`);
@@ -376,8 +448,11 @@ export function initCinema() {
       setScene('entry');
       return;
     }
-    if (h === 'booth' || h === 'next') { enterBooth(h === 'next'); return; }
-    play(h);
+    if (h === 'booth') { enterBooth(); return; }
+    if (h === 'desk') { enterTheater(null); return; }
+    if (h === 'next' || h === 'me' || h === 'shelf') { enterTheater(h); return; }
+    const id = bySlug.get(h);
+    if (id) enterTheater(id); else location.hash = 'booth';
   }
   setScene('entry');
   addEventListener('hashchange', route);
