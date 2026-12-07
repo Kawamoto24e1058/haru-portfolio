@@ -38,6 +38,24 @@ const SHIFT_CELLS: [string, string][] = [
   ['', ''],
 ];
 
+/**
+ * 前（紙・手作業）と後（アプリ）を、つまみで見比べる。
+ * 「前」は当時の状態を表した図（イメージ）で、実物の写真ではない。
+ * JS が無いときは、前と後が上下に並ぶだけ（どちらも読める）。
+ */
+function ba(id: string, before: string, after: { src: string; alt: string; w: number; h: number }, note: string): string {
+  return `<section class="ba" aria-labelledby="${id}">
+    <h2 class="ba-h" id="${id}">前と後を、見比べる</h2>
+    <div class="ba-box">
+      <figure class="ba-after"><img src="${after.src}" alt="${esc(after.alt)}" width="${after.w}" height="${after.h}" decoding="async"><figcaption class="ba-lb">後：アプリ</figcaption></figure>
+      <figure class="ba-before">${before}<figcaption class="ba-lb">前：紙・手作業<small>（図はイメージ）</small></figcaption></figure>
+      <span class="ba-bar" aria-hidden="true"></span>
+      <input class="ba-r" type="range" min="0" max="100" value="100" aria-label="前と後の見比べ。値が小さいほど「後：アプリ」が広く見えます">
+    </div>
+    <p class="ba-hint"><span aria-hidden="true">← </span>つまみを左へ引くと、アプリの画面になります。${esc(note)}</p>
+  </section>`;
+}
+
 function shiftIntro(): Page {
   const t = track('shift');
   const st = story('shift');
@@ -61,6 +79,13 @@ function shiftIntro(): Page {
       <div><dt>形になるまで</dt><dd>約1週間</dd></div>
     </dl>
   </section>
+
+  ${ba('xs-ba', `<div class="bb-paper">
+        <p class="bb-t">○月 シフト表<span>（手書き）</span></p>
+        <div class="bb-grid">${Array.from({ length: 28 }, (_, i) => `<i class="${[2, 5, 9, 12, 16, 19, 23, 26].includes(i) ? 'x' : [7, 14, 21].includes(i) ? 'q' : ''}"></i>`).join('')}</div>
+        <ul class="bb-memo"><li>希望を集めて、手で書き込む</li><li>書き直しと確認がくり返し</li></ul>
+        <p class="bb-days">完成まで<b>約5日</b></p>
+      </div>`, admin, '同じ月のカレンダーを、店長の画面で開いたところです。')}
 
   <section class="xs-cal" aria-labelledby="xs-cal-h">
     <h2 class="xs-h2" id="xs-cal-h">できること</h2>
@@ -133,6 +158,12 @@ function mogitenIntro(): Page {
     description: '文化祭の模擬店のための会計アプリの紹介。',
     main: `<div class="ix ix-mogi">
   <header class="xm-top"><b>模擬店会計</b><span>文化祭の模擬店のための会計アプリ</span></header>
+
+  ${ba('xm-ba', `<div class="bb-desk">
+        <div class="bb-tray" aria-hidden="true">${'<i></i>'.repeat(6)}</div>
+        <ul class="bb-slips"><li>注文A ×2<span>通した？</span></li><li>注文B ×1<span>？</span></li><li>注文C ×3</li></ul>
+        <p class="bb-trouble"><b>釣り銭のミス</b><b>注文の通し忘れ</b></p>
+      </div>`, shot, '会計と注文を、スマホとタブレットで受け持つ形にしました。')}
 
   <ol class="xm-steps" aria-label="アプリの3つの段階。押すと、それぞれの台が動きます">
     <li><button type="button" class="xm-step" data-step="1"><i>1</i>札を渡す</button></li>

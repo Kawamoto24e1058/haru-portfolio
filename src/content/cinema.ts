@@ -9,23 +9,18 @@
  * 架空の館名は付けない。実在の映画・映画館のロゴやポスターも使わない。
  */
 import { esc, text, type Page } from './pages';
-import { pillars, site, tracks } from './data';
+import { site, tracks } from './data';
 import { buildDots, dotDate, dotLabel } from '../lib/dots';
 import { live } from './live';
 
-interface Cut {
-  /** 幕の名前（第1幕 きっかけ など） */
-  act: string;
-  /** 字幕 */
-  line: string;
-  /** スクリーンに映す画面写真（無ければ文字だけ） */
-  shot?: number;
-}
 interface Film {
   slug: string;
   no: string;
   tagline: string;
-  cuts: Cut[];
+  /** 伝えたい軸（課題解決・DX・使いやすさ）を、全作品で同じ3段で見せる：困りごと → 解決 → 使われ方 */
+  ba: { before: string; after: string; result: string };
+  /** 番外編（DX ではなく、操作の使いやすさの作品） */
+  extra?: boolean;
   /** 自分がやったこと／AIに任せたこと */
   me: string[];
   ai: string[];
@@ -36,39 +31,21 @@ interface Film {
 export const films: Film[] = [
   {
     slug: 'shift', no: '01', tagline: '「時間がかかって不便」',
-    cuts: [
-      { act: '第1幕　きっかけ', line: 'アルバイト先の焼肉店。店長が紙に手作業でシフトを組み、希望の締め切りから完成まで約5日かかっていた。', shot: 0 },
-      { act: '第2幕　判断', line: '希望の提出、シフトの作成、全員への共有までを、1つのアプリにまとめることにした。', shot: 0 },
-      { act: '第3幕　画面', line: '開いてすぐ、自分のシフトが分かる画面に。機能を3つに分け、1つの画面でやることを絞った。', shot: 1 },
-      { act: '第4幕　仕組み', line: '集まった希望からシフトを自動で作り、プッシュ通知とLINEで全員に届ける。', shot: 1 },
-      { act: '第5幕　いま', line: '約1週間で形にし、約10人が約4か月使っている。運用しながら、出てきた3つの不具合を直した。', shot: 0 },
-    ],
+    ba: { before: '紙に手作業。完成まで約5日', after: '希望の提出から共有まで、1つのアプリに', result: '約10人が、約4か月使っている' },
     me: ['企画', '画面設計', 'AIの提案が良いかの判断', '運用と改修'],
     ai: ['コードを書く作業（Claude Code）'],
     aud: { lit: 10, note: '約10人が、約4か月使っている' },
   },
   {
     slug: 'mogiten', no: '02', tagline: '釣り銭のミスと、厨房に通っていない注文',
-    cuts: [
-      { act: '第1幕　きっかけ', line: '文化祭の模擬店では、釣り銭のミスや、受けた注文が厨房に通っていないことが毎年のように起きていた。' },
-      { act: '第2幕　判断', line: '会計と注文の受け渡しを、スマホとタブレットだけで回せるようにすることにした。', shot: 0 },
-      { act: '第3幕　画面', line: '「札を渡す → 会計する → 番号で呼ぶ」の3段階に分け、1つの画面でやることを1つにした。', shot: 0 },
-      { act: '第4幕　仕組み', line: 'レジで受けた注文を、厨房の画面にリアルタイムで届ける。部員はQRコードから参加できる。', shot: 0 },
-      { act: '第5幕　その後', line: '約5時間で形にし、約3日で運用できる状態に。文化祭の3日間、2店舗・約10人が使い、「ミスが明らかに減った」と聞いた。', shot: 0 },
-    ],
+    ba: { before: '釣り銭のミス、注文の通し忘れ', after: '会計と注文を、スマホとタブレットで', result: '3日間・2店舗・約10人。「ミスが明らかに減った」' },
     me: ['企画', '画面設計', 'AIの提案が良いかの判断', '当日の運用'],
     ai: ['コードを書く作業（Claude Code）'],
     aud: { lit: 10, note: '文化祭の3日間、2店舗・約10人が使った', quote: 'ミスが明らかに減った', who: '過去の文化祭を知る人' },
   },
   {
-    slug: 'hand-chess', no: '03', tagline: '駒をつまめない人でも、チェスを',
-    cuts: [
-      { act: '第1幕　きっかけ', line: '手の動きを読み取る技術（MediaPipe）を試したかったことと、Webでチェスを指したかったことから。' },
-      { act: '第2幕　判断', line: '駒をつまんで持ち上げられない人でも、チェスを体験できるのではと考えた。', shot: 0 },
-      { act: '第3幕　画面', line: '自分の姿と手のカーソルを映し、今どこをつまんでいるかが分かるようにした。', shot: 0 },
-      { act: '第4幕　仕組み', line: '親指と人差し指の位置から「つまむ」「離す」を判定する。相手のAI（Stockfish）はブラウザの中で動く。', shot: 0 },
-      { act: '第5幕　その後', line: '2026年9月27日、LT会の当日に作り、そのまま発表した。触った人から「操作感が面白い」と言われた。', shot: 0 },
-    ],
+    slug: 'hand-chess', no: '03', tagline: '駒をつまめない人でも、チェスを', extra: true,
+    ba: { before: '駒をつまんで持ち上げられない人もいる', after: '指をつまむだけで、駒を動かせる操作に', result: 'LT会の当日に作り、そのまま発表' },
     me: ['企画', '操作の設計', 'AIの提案が良いかの判断', '発表'],
     ai: ['コードを書く作業（Claude Code）'],
     aud: { lit: 0, note: 'LT会の当日に作り、そのまま発表した', quote: '操作感が面白い', who: '触った人' },
@@ -78,14 +55,22 @@ export const films: Film[] = [
 const track = (slug: string) => tracks.find((t) => t.slug === slug)!;
 const NEW_TAB = '<span class="vh">（新しいタブで開きます）</span>';
 
+/** 入場券の3つの根拠。すべて作品の事実 */
+const TICKET_FIELDS: [string, string][] = [
+  ['課題解決', '紙で約5日 → 1つのアプリに'],
+  ['DX・運用', '約10人 × 約4か月、使われている'],
+  ['使いやすさ', '情報を減らし、分けて見せる'],
+];
+
 function ticket() {
   return `<section class="cn-entry" id="cn-entry" aria-labelledby="tk-h">
   <div class="tk" id="tk">
     <div class="tk-main">
       <p class="tk-kind"><span>入場券</span><span class="tk-en" aria-hidden="true">ADMIT ONE</span></p>
       <p class="tk-who"><b>${esc(site.name)}</b>${esc(site.affiliation)}</p>
-      <h1 class="tk-h" id="tk-h"><span>現場の「困った」を聞いて、</span><span>AIと一緒に、</span><span>使われるまで作りきる。</span></h1>
-      <dl class="tk-fields">${pillars.map((p) => `<div><dt>${esc(p.key)}</dt><dd>${esc(p.num)}</dd></div>`).join('')}</dl>
+      <h1 class="tk-h" id="tk-h"><span>紙と手作業の「困った」を、</span><span>迷わず使えるアプリに。</span></h1>
+      <p class="tk-axis">課題解決・DX ／ 使いやすさ（UI/UX）</p>
+      <dl class="tk-fields">${TICKET_FIELDS.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
       <p class="tk-role">志望　${esc(site.roles.replace(' を志望', ''))}</p>
     </div>
     <div class="tk-stub" id="tk-stub">
@@ -138,14 +123,14 @@ function card(f: Film) {
   return `<div class="card" data-card="${f.slug}" data-url="${l ? esc(l.url) : ''}" data-kind="${l?.kind ?? ''}" data-lit-n="${f.aud.lit}" data-title="${esc(t.title)}" hidden>
   ${s ? `<img class="card-bg" src="${s.src}" alt="" width="${s.w}" height="${s.h}" loading="lazy" decoding="async">` : ''}
   <div class="card-in">
-    <p class="rk">上映作品 ${f.no}</p>
+    <p class="rk">${f.extra ? `番外編　操作の使いやすさ` : `上映作品 ${f.no}　課題解決・DX`}</p>
     <p class="ct-h">${esc(t.title)}</p>
     <p class="ct-tag">${esc(f.tagline)}</p>
-    <p class="card-lead">${esc(t.lead)}</p>
+    <ol class="card-ba"><li><i>困りごと</i>${esc(f.ba.before)}</li><li><i>${f.extra ? '工夫' : '解決'}</i>${esc(f.ba.after)}</li><li><i>${f.extra ? 'その後' : '使われ方'}</i>${esc(f.ba.result)}</li></ol>
     ${action}
   </div>
   <template class="say"><b>${esc(f.aud.note)}</b>${f.aud.quote ? `<span>「${esc(f.aud.quote)}」<small>${esc(f.aud.who ?? '')}</small></span>` : ''}</template>
-  <template class="cap"><b>${esc(t.title)}</b><span>${esc(t.badges.join('・'))}</span><span>コードは AI、企画・設計・判断は自分</span><a href="/work/${f.slug}/">詳しく読む</a>${l ? `<a href="${esc(l.real)}" target="_blank" rel="noopener noreferrer">${l.kind === 'intro' ? '実物を新しいタブで開く' : '新しいタブで開く'}<span aria-hidden="true"> ↗</span>${NEW_TAB}</a>` : ''}</template>
+  <template class="cap"><b>${f.extra ? '番外編　' : ''}${esc(t.title)}</b><span class="cap-ba"><i>困りごと</i>${esc(f.ba.before)}</span><span class="cap-ar" aria-hidden="true">→</span><span class="cap-ba"><i>${f.extra ? '工夫' : '解決'}</i>${esc(f.ba.after)}</span><span class="cap-ar" aria-hidden="true">→</span><span class="cap-ba"><i>${f.extra ? 'その後' : '使われ方'}</i>${esc(f.ba.result)}</span><a href="/work/${f.slug}/">詳しく読む</a>${l ? `<a href="${esc(l.real)}" target="_blank" rel="noopener noreferrer">${l.kind === 'intro' ? '実物を新しいタブで開く' : '新しいタブで開く'}<span aria-hidden="true"> ↗</span>${NEW_TAB}</a>` : ''}</template>
 </div>`;
 }
 
@@ -182,7 +167,7 @@ function theater() {
   <div class="th-ctrl">
     <nav class="th-prog" aria-label="上映プログラム">
       <span class="pg-k" aria-hidden="true">上映プログラム</span>
-      ${films.map((f) => `<a class="th-btn" href="#${f.slug}" data-prog="${f.slug}"><span class="pg-no">${f.no}</span>${esc(track(f.slug).title)}</a>`).join('')}
+      ${films.map((f) => `<a class="th-btn" href="#${f.slug}" data-prog="${f.slug}"><span class="pg-no">${f.extra ? '番外' : f.no}</span>${esc(track(f.slug).title)}</a>`).join('')}
       <a class="th-btn pg-sub" href="#booth">棚 58本</a>
       <a class="th-btn pg-sub" href="#next" data-prog="next">連絡先</a>
     </nav>

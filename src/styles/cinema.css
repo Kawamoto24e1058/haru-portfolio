@@ -82,6 +82,7 @@ body[data-page="cinema"] { background: #0C0A09; }
 .tk-who b { font-size: 18px; letter-spacing: .14em; color: var(--ink2); }
 .tk-h { margin-top: 10px; font-weight: 700; font-size: clamp(22px, 3.3vw, 40px); line-height: 1.45; letter-spacing: .02em; }
 .tk-h span { display: block; }
+.tk-axis { display: inline-block; margin-top: 10px; padding: 3px 12px; font-size: 13px; font-weight: 700; letter-spacing: .12em; color: #F4EDDF; background: var(--ink2); }
 .tk-fields {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 22px;
   border-top: 1px solid rgba(28, 23, 20, .35); border-bottom: 1px solid rgba(28, 23, 20, .35);
@@ -317,7 +318,14 @@ body[data-page="cinema"] { background: #0C0A09; }
 .card-in { position: relative; display: grid; justify-items: center; gap: 1.2cqi; max-width: 76%; text-align: center; }
 .ct-h { font-size: 7.6cqi; font-weight: 700; line-height: 1.15; letter-spacing: .06em; }
 .ct-tag { font-size: 2.5cqi; font-weight: 700; color: #E9DFCC; }
-.card-lead { font-size: 1.7cqi; color: #CFC4B2; }
+/* 困りごと → 解決 → 使われ方（全作品で同じ形） */
+.card-ba { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4cqi; width: min(100%, 86cqi); margin-top: 1cqi; text-align: left; }
+.card-ba li { position: relative; display: grid; align-content: start; gap: .4cqi; padding: 1.2cqi 1.4cqi; font-size: max(12px, 1.6cqi); font-weight: 700; line-height: 1.5; border: 1px solid rgba(244, 238, 226, .25); }
+.card-ba li:first-child { color: #E9DFCC; border-style: dashed; }
+.card-ba li:nth-child(2) { color: #120E0C; background: var(--amber); border-color: var(--amber); }
+.card-ba li:last-child { border-color: var(--amber); }
+.card-ba li + li::before { content: '→'; position: absolute; left: -1.25cqi; top: 50%; transform: translate(-50%, -50%); font-size: 1.6cqi; color: var(--amber); }
+.card-ba i { font-style: normal; font-size: max(10px, 1.1cqi); letter-spacing: .2em; opacity: .8; }
 .card-play {
   margin-top: 1.6cqi; padding: 1.1cqi 3cqi; font: inherit; font-size: max(14px, 2cqi); font-weight: 700; letter-spacing: .1em;
   color: #120E0C; background: var(--amber); border: 0; cursor: pointer; box-shadow: 0 0 3cqi rgba(232, 190, 122, .45);
@@ -352,6 +360,9 @@ body[data-page="cinema"] { background: #0C0A09; }
 .th-cap[hidden] { display: none; }
 .th-cap b { color: #F4EEE2; font-size: 14px; }
 .th-cap span { color: var(--cn-sub); }
+.th-cap .cap-ba { color: #F4EEE2; }
+.th-cap .cap-ba i { margin-right: 6px; padding: 0 6px; font-style: normal; font-size: 11px; color: var(--house); background: var(--amber); }
+.th-cap .cap-ar { color: var(--amber); }
 .th-cap a { color: var(--amber); text-underline-offset: .25em; }
 .th-ctrl { flex-wrap: wrap; justify-content: flex-end; }
 .th-ctrl { left: clamp(12px, 2vw, 24px); justify-content: space-between; align-items: center; }
@@ -389,6 +400,10 @@ body[data-page="cinema"] { background: #0C0A09; }
   .ct-tag { font-size: 4.4cqi; }
   .card-lead { font-size: 3.4cqi; }
   .card-in { max-width: 88%; gap: 2.4cqi; }
+  .card-ba { grid-template-columns: 1fr; width: 100%; gap: 3cqi; }
+  .card-ba li { font-size: 13px; padding: 2.4cqi 3cqi; }
+  .card-ba li + li::before { left: 50%; top: -1.5cqi; content: '↓'; font-size: 12px; }
+  .card-ba i { font-size: 10px; }
   .nx-h { font-size: 9cqi; }
   .nx-mail { font-size: 3.6cqi; }
   .end-cont { font-size: 6cqi; }
@@ -417,4 +432,10 @@ html:not(.js) .screen { position: relative; container-type: inline-size; overflo
 html:not(.js) .card, html:not(.js) .card[hidden] { position: relative; display: grid; padding: 6cqi 0; }
 html:not(.js) .card-play, html:not(.js) .card-bg { display: none; }
 html:not(.js) .curtain, html:not(.js) .seats, html:not(.js) .beam, html:not(.js) .aud, html:not(.js) .th-ctrl, html:not(.js) .th-cap, html:not(.js) .bo-3d, html:not(.js) .hand, html:not(.js) .live { display: none; }
-@media (max-width: 1100px) { .th-cap span { display: none; } }
+@media (max-width: 1100px) { .th-cap .cap-ba i { display: none; } }
+
+/* 字幕が右上のボタンに重ならないよう、はみ出す分は省略する */
+.th-cap { overflow: hidden; }
+.th-cap .cap-ba { min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; }
+.th-cap a, .th-cap b { flex-shrink: 0; }
+@media (max-width: 1600px) { .th-cap .cap-ba i { display: none; } }

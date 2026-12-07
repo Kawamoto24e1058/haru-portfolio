@@ -25,6 +25,14 @@ export function initIntro() {
     scope.querySelectorAll<HTMLElement>('[data-n]:is(li)').forEach((li) => li.classList.toggle('is-on', li.dataset.n === n));
   });
 
+  // ---------- 前と後の見比べ：つまみの値を --p に ----------
+  root.querySelectorAll<HTMLInputElement>('.ba-r').forEach((r) => {
+    const box = r.closest<HTMLElement>('.ba-box')!;
+    const set = () => box.style.setProperty('--p', r.value);
+    r.addEventListener('input', set);
+    set();
+  });
+
   // ---------- シフトアプリ：カレンダー ----------
   const out = document.getElementById('cal-out');
   root.querySelectorAll<HTMLButtonElement>('.cal-c').forEach((c) => c.addEventListener('click', () => {
