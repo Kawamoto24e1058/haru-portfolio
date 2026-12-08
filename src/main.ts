@@ -2,7 +2,7 @@ import './styles/main.css';
 import { Band } from './lib/band';
 import { RANGE_DAYS, buildDots, dotDate, dotLabel } from './lib/dots';
 import { type Item, Island } from './lib/island';
-import { stories, tracks } from './content/data';
+import { process, stories, tracks } from './content/data';
 import { isMotionOff, onMotion, setMotionOff } from './lib/motion';
 import { initialQuality, onQuality } from './lib/perf';
 
@@ -28,17 +28,31 @@ const extLink = (href: string, label: string) => {
   return a;
 };
 
+/** 文章のページにある節を、地図の中身として写す（同じ内容を2か所に書かないため） */
+function sectionCard(id: string) {
+  const box = h('div', 'il-c il-c--sec');
+  const src = document.getElementById(id);
+  if (!src) return box;
+  const c = src.cloneNode(true) as HTMLElement;
+  for (const e of [c, ...c.querySelectorAll<HTMLElement>('[id]')]) e.removeAttribute('id');
+  for (const e of [c, ...c.querySelectorAll<HTMLElement>('[aria-labelledby]')]) e.removeAttribute('aria-labelledby');
+  c.querySelectorAll('.reveal').forEach((e) => e.classList.add('in'));
+  box.append(c);
+  return box;
+}
+
 function islandItems(): Item[] {
   const items: Item[] = [];
-  for (const st of stories) {
+  const styles = ['tower', 'hall', 'stepped'] as const;
+  stories.forEach((st, i) => {
     const t = tracks.find((x) => x.slug === st.slug)!;
     items.push({
-      key: st.slug, tier: 'featured', title: t.title, sub: t.badges.slice(0, 2).join('・'),
+      key: st.slug, tier: 'featured', style: styles[i % 3], title: t.title, sub: t.badges.slice(0, 2).join('・'),
       card: () => {
         const box = h('div', 'il-c il-c--f');
         const shot = t.shots?.[0];
         if (shot) { const img = h('img'); img.src = shot.src; img.alt = shot.alt; img.width = shot.w; img.height = shot.h; img.decoding = 'async'; box.append(img); }
-        box.append(h('p', 'il-c-k', `CASE ${st.no}・${st.triggerLabel}`), h('p', 'il-c-q', st.trigger), h('h2', 'il-c-t', t.title), h('p', 'il-c-d', t.lead));
+        box.append(h('p', 'il-c-k', `代表作 ${st.no}・${st.triggerLabel}`), h('p', 'il-c-q', st.trigger), h('h2', 'il-c-t', t.title), h('p', 'il-c-d', t.lead));
         const ul = h('ul', 'il-c-badges');
         for (const b of [...t.badges, ...(t.made ? [`形になるまで ${t.made}`] : [])]) ul.append(h('li', '', b));
         const a = h('a', 'btn il-c-go', 'ケーススタディを読む');
@@ -47,13 +61,21 @@ function islandItems(): Item[] {
         return box;
       },
     });
-  }
+  });
+  // 自己紹介などのページも、作品と同じように地図の中の「場所」にする
+  const secs: [string, Item['style'], string, string, boolean?][] = [
+    ['can', 'workshop', 'できること', '企画・設計・実装・運用'],
+    ['how', 'school', '進め方', process.steps.map((x) => x.title).join(' → ')],
+    ['me', 'home', '人となり', '自己紹介'],
+    ['contact', 'lighthouse', '連絡先', 'お話ししましょう', true],
+  ];
+  for (const [id, style, title, sub, coast] of secs) items.push({ key: id, tier: 'section', style, title, sub, coast, wide: true, card: () => sectionCard(id) });
   // 作品として載せたものは、小さな制作物の側に重ねて出さない
   const shown = new Set<string>();
   for (const t of tracks) for (const l of t.links) { const m = l.href.match(/github\.com\/Kawamoto24e1058\/([^/]+)/); if (m) shown.add(m[1]); }
   for (const t of tracks.filter((x) => !x.sections)) {
     items.push({
-      key: t.slug ?? t.id, tier: 'work', title: t.title,
+      key: t.slug ?? t.id, tier: 'work', style: 'house', title: t.title,
       card: () => {
         const box = h('div', 'il-c');
         box.append(h('p', 'il-c-k', t.plain ? '依頼案件' : 'ほかの作品'), h('h2', 'il-c-t', t.title), h('p', 'il-c-d', t.lead));
@@ -69,7 +91,7 @@ function islandItems(): Item[] {
     if (d.name && shown.has(d.name)) continue;
     const label = dotLabel(d);
     items.push({
-      key: d.name ?? `${d.kind}-${d.date}`, tier: 'repo', title: label, sub: d.date.replaceAll('-', '.'), muted: d.kind !== 'public',
+      key: d.name ?? `${d.kind}-${d.date}`, tier: 'repo', style: 'house', title: label, sub: d.date.replaceAll('-', '.'), muted: d.kind !== 'public',
       card: () => {
         const box = h('div', 'il-c il-c--r');
         box.append(h('p', 'il-c-k', d.kind === 'public' ? '公開リポジトリ' : '名前は出していない制作物'), h('h2', 'il-c-t', label), h('p', 'il-c-n', `作った日：${dotDate(d)}`));
@@ -84,7 +106,8 @@ function islandItems(): Item[] {
 function initIsland() {
   const sec = document.querySelector<HTMLElement>('.il');
   const stage = sec?.querySelector<HTMLElement>('.il-stage');
-  if (!sec || !stage) return;
+  const read = document.getElementById('read');
+  if (!sec || !stage || !read) return;
   const items = islandItems();
   const seedEl = document.getElementById('il-seed');
   let island: Island;
@@ -100,15 +123,49 @@ function initIsland() {
     sec.classList.add('is-fallback');
     return;
   }
+  // ここから先は、サイト全体が地図になる（ページはスクロールしない）
+  root.classList.add('has-map');
   sec.classList.add('is-js');
+  const foot = document.querySelector('.foot');
+  if (foot) read.append(foot);
+  // iPhone の Safari で、ピンチがページの拡大にならないように
+  document.addEventListener('gesturestart', (e) => e.preventDefault());
+
   const q = Number(new URLSearchParams(location.search).get('seed'));
   const fresh = () => 1 + Math.floor(Math.random() * 99999);
   island.build(Number.isInteger(q) && q > 0 && q < 1e6 ? q : fresh());
 
-  // 作品一覧（地図を使わずに探す人のため）
+  // 文章で読む
+  const openRead = (id?: string) => {
+    read.classList.add('is-open');
+    root.classList.add('read-open');
+    if (id) document.getElementById(id)?.scrollIntoView({ block: 'start' });
+    else { read.scrollTop = 0; read.focus({ preventScroll: true }); }
+  };
+  const closeRead = () => { read.classList.remove('is-open'); root.classList.remove('read-open'); stage.focus({ preventScroll: true }); };
+  document.getElementById('read-close')?.addEventListener('click', closeRead);
+
+  // 上のメニュー（代表作・できること…）は、地図のその場所へ飛ぶ
+  const go = (key: string) => {
+    if (key === 'work') island.fitTier('featured');
+    else if (key === 'more') openRead('more');
+    else if (island.index(key) >= 0) island.select(island.index(key));
+    else return false;
+    return true;
+  };
+  document.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest?.('a[href]') as HTMLAnchorElement | null;
+    if (!a || read.classList.contains('is-open')) return;
+    const u = new URL(a.href, location.href);
+    if (u.pathname !== '/' || !u.hash || u.origin !== location.origin) return;
+    if (go(u.hash.slice(1))) e.preventDefault();
+  });
+  if (location.hash) setTimeout(() => go(location.hash.slice(1)), 300);
+
+  // 一覧（地図を動かさずに探す人のため）
   const list = stage.querySelector<HTMLElement>('.il-list')!;
   const listBtn = stage.querySelector<HTMLButtonElement>('[data-act="list"]')!;
-  const groups: [string, Item['tier']][] = [['代表作', 'featured'], ['ほかの作品', 'work'], ['小さな制作物', 'repo']];
+  const groups: [string, Item['tier']][] = [['代表作', 'featured'], ['自己紹介など', 'section'], ['ほかの作品', 'work'], ['小さな制作物', 'repo']];
   for (const [name, tier] of groups) {
     list.append(h('p', 'il-list-h', name));
     const ul = h('ul', `il-list-ul il-list-ul--${tier}`);
@@ -124,17 +181,22 @@ function initIsland() {
   const toggleList = (on: boolean) => { list.hidden = !on; listBtn.setAttribute('aria-expanded', String(on)); };
   stage.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => b.addEventListener('click', () => {
     const act = b.dataset.act;
-    if (act === 'in') island.zoomBy(0.6);
-    else if (act === 'out') island.zoomBy(1.6);
-    else if (act === 'home') island.home(!isMotionOff());
+    if (act === 'in') island.zoomBy(0.55);
+    else if (act === 'out') island.zoomBy(1.8);
+    else if (act === 'home') island.home();
     else if (act === 'list') toggleList(Boolean(list.hidden));
+    else if (act === 'read') openRead();
     else if (act === 'new') {
       const n = fresh();
       island.build(n);
       history.replaceState(null, '', `?seed=${n}${location.hash}`);
     }
   }));
-  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !list.hidden) toggleList(false); });
+  addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (read.classList.contains('is-open')) closeRead();
+    else if (!list.hidden) toggleList(false);
+  });
 }
 
 // ---------- 作品の画面に、設計メモの番号を置く ----------

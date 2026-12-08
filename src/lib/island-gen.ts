@@ -1,12 +1,12 @@
 /**
- * 架空の島をその場で作る。seed が同じなら同じ島になる。
- * 地形 → 建物の置き場所 → 描画用の頂点データ、の順に作る。
- * 作品は「データの並び」から自動で置くので、作品を足してもデータを書き足すだけでよい。
+ * 架空の大きな島（地図）をその場で作る。seed が同じなら同じ島になる。
+ * 地形 → 場所（作品・自己紹介など）の配置 → 描画用の頂点データ、の順に作る。
+ * 場所は「データの並び」から自動で置くので、作品を足してもデータを書き足すだけでよい。
  */
 
-export const R = 10;          // 台座（円）の半径
-const N = 96;                 // 地形の格子の細かさ（粗めにして、面が見える模型らしさを出す）
-const BASE = -1.5;            // 断面の底
+export const R = 60;          // 地図の半分の大きさ（-R〜R）
+const N = 200;                // 地形の格子の細かさ
+const HS = 3.4;               // 高さの倍率
 
 // ---------- 乱数とノイズ ----------
 export function rng(seed: number) {
@@ -54,33 +54,39 @@ function terrainOnce(seed: number): Terrain {
   const fbm = makeNoise(rand);
   const ox = rand() * 100, oz = rand() * 100;
   const rot = rand() * Math.PI * 2;
-  const stretch = 0.75 + rand() * 0.5;  // 細長い島・丸い島
+  const stretch = 0.6 + rand() * 0.7;   // 細長い島・丸い島
+  const lobes = 2 + Math.floor(rand() * 3);
+  const lp = rand() * Math.PI * 2;
   const h = new Float32Array((N + 1) * (N + 1));
-  let land = 0, disk = 0;
+  let land = 0, all = 0;
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const x = (i / N) * 2 - 1, z = (j / N) * 2 - 1;
     const rx = x * Math.cos(rot) - z * Math.sin(rot), rz = (x * Math.sin(rot) + z * Math.cos(rot)) * stretch;
-    const r = Math.hypot(rx, rz);
-    // 海岸線を歪ませ、入り江や小島を作る
-    const warp = (fbm(x * 1.4 + ox, z * 1.4 + oz, 3) - 0.5) * 0.85;
-    const mask = 1 - smooth(0.3, 0.8, r + warp);
-    const e = fbm(x * 2.4 + oz, z * 2.4 + ox, 5);
-    const ridge = Math.pow(1 - Math.abs(fbm(x * 1.7 + 40 + ox, z * 1.7 - 20, 4) * 2 - 1), 2.2);
-    let y = mask * (0.15 + e * 1.1 + ridge * mask * 1.05) - (1 - mask) * 0.8 - 0.28;
-    // 陸は少し段々にする（等高線の模型のように）
-    if (y > 0) y = y * 0.75 + (Math.round(y * 5) / 5) * 0.25;
-    h[j * (N + 1) + i] = y;
-    if (x * x + z * z < 0.96) { disk++; if (y > 0) land++; }
+    const ang = Math.atan2(rz, rx);
+    // 半島（でっぱり）と、入り江・小島を作るための歪み
+    const r = Math.hypot(rx, rz) * (1 - 0.16 * Math.cos(ang * lobes + lp));
+    const warp = (fbm(x * 2.2 + ox, z * 2.2 + oz, 4) - 0.5) * 0.8;
+    const mask = 1 - smooth(0.3, 0.78, r + warp);
+    const e = fbm(x * 4.5 + oz, z * 4.5 + ox, 6);
+    const ridge = Math.pow(1 - Math.abs(fbm(x * 3 + 40 + ox, z * 3 - 20, 5) * 2 - 1), 2.4);
+    // 沖の小さな島
+    const islet = Math.max(0, fbm(x * 7 + 9, z * 7 + ox, 3) - 0.62) * 3.2 * (1 - mask) * (1 - smooth(0.7, 0.95, Math.max(Math.abs(x), Math.abs(z))));
+    let y = mask * (0.12 + e * 1.0 + ridge * mask * 1.35) + islet - (1 - mask) * 0.7 - 0.26;
+    // 縁は必ず深い海にする
+    y -= smooth(0.82, 1, Math.max(Math.abs(x), Math.abs(z))) * 1.2;
+    if (y > 0) y = y * 0.82 + (Math.round(y * 6) / 6) * 0.18;
+    h[j * (N + 1) + i] = y * HS;
+    all++; if (y > 0) land++;
   }
-  return { h, seed, land: land / disk };
+  return { h, seed, land: land / all };
 }
 
 export function makeTerrain(seed: number): Terrain {
   // 陸が少なすぎ・多すぎる島は作り直す（最大20回）
   let best = terrainOnce(seed);
-  for (let k = 1; k < 20 && (best.land < 0.22 || best.land > 0.42); k++) {
+  for (let k = 1; k < 20 && (best.land < 0.2 || best.land > 0.36); k++) {
     const t = terrainOnce(seed + k * 7919);
-    if (Math.abs(t.land - 0.32) < Math.abs(best.land - 0.32)) best = t;
+    if (Math.abs(t.land - 0.28) < Math.abs(best.land - 0.28)) best = t;
   }
   return best;
 }
@@ -94,45 +100,46 @@ export function heightAt(t: Terrain, x: number, z: number) {
 }
 
 const slopeAt = (t: Terrain, x: number, z: number) => {
-  const e = 0.25;
+  const e = 0.7;
   return Math.hypot(heightAt(t, x + e, z) - heightAt(t, x - e, z), heightAt(t, x, z + e) - heightAt(t, x, z - e)) / (2 * e);
 };
 
-// ---------- 建物の置き場所 ----------
-export type Tier = 'featured' | 'work' | 'repo';
+// ---------- 場所の配置 ----------
+/** featured=代表作 / section=自己紹介などのページ / work=ほかの作品 / repo=小さな制作物 */
+export type Tier = 'featured' | 'section' | 'work' | 'repo';
+export const TIER_NO: Record<Tier, number> = { featured: 0, section: 1, work: 2, repo: 3 };
 export interface Spot { x: number; z: number; y: number }
+export interface PlaceReq { tier: Tier; coast?: boolean }
 
 /**
- * 代表作は「島の真ん中寄り・少し高い所」、ほかの作品はその周り、
- * 小さな制作物は残りの平らな所へ散らす。
+ * 代表作は「陸の真ん中寄り・少し高い所」に離して置く。自己紹介などはその間に。
+ * ほかの作品・小さな制作物は、それらの近くに集まるように置く（ズームすると町が見えてくる）。
  */
-export function placeAll(t: Terrain, tiers: Tier[], seed: number): Spot[] {
+export function placeAll(t: Terrain, reqs: PlaceReq[], seed: number): Spot[] {
   const rand = rng(seed ^ 0x9e3779b9);
-  const cands: { x: number; z: number; y: number; s: number; r: number }[] = [];
-  const step = 0.32;
+  type C = { x: number; z: number; y: number; s: number; coast: number };
+  const cands: C[] = [];
+  const step = 0.9;
   for (let z = -R; z <= R; z += step) for (let x = -R; x <= R; x += step) {
     const jx = x + (rand() - 0.5) * step, jz = z + (rand() - 0.5) * step;
-    const r = Math.hypot(jx, jz);
-    if (r > R * 0.86) continue;
     const y = heightAt(t, jx, jz);
-    if (y < 0.12 || y > 1.7) continue;
+    if (y < 0.35 || y > 5.2) continue;
     const s = slopeAt(t, jx, jz);
-    if (s > 0.55) continue;
-    // 海から離れているか（周りが陸か）
+    if (s > 0.7) continue;
     let coast = 0;
-    for (let a = 0; a < 6; a++) if (heightAt(t, jx + Math.cos(a) * 0.7, jz + Math.sin(a) * 0.7) < 0.05) coast++;
-    cands.push({ x: jx, z: jz, y, s, r: coast });
+    for (let a = 0; a < 8; a++) if (heightAt(t, jx + Math.cos(a * 0.785) * 3, jz + Math.sin(a * 0.785) * 3) < 0.05) coast++;
+    cands.push({ x: jx, z: jz, y, s, coast });
   }
-  // 陸の重心（代表作をここへ寄せる）
   let cx = 0, cz = 0;
   for (const c of cands) { cx += c.x; cz += c.z; }
   cx /= cands.length || 1; cz /= cands.length || 1;
 
   const out: Spot[] = [];
   const taken: { x: number; z: number; d: number }[] = [];
-  const free = (x: number, z: number, d: number) => taken.every((q) => Math.hypot(q.x - x, q.z - z) > Math.max(d, q.d));
-  const pick = (score: (c: typeof cands[number]) => number, d: number) => {
-    let best: typeof cands[number] | null = null, bs = -Infinity;
+  const anchors: Spot[] = [];
+  const free = (x: number, z: number, d: number) => taken.every((q) => Math.hypot(q.x - x, q.z - z) > Math.max(d, Math.min(q.d, d * 3)));
+  const pick = (score: (c: C) => number, d: number) => {
+    let best: C | null = null, bs = -Infinity;
     for (const c of cands) {
       if (!free(c.x, c.z, d)) continue;
       const s = score(c);
@@ -140,29 +147,41 @@ export function placeAll(t: Terrain, tiers: Tier[], seed: number): Spot[] {
     }
     return best;
   };
-  const MIN: Record<Tier, number> = { featured: 3.2, work: 1.3, repo: 0.5 };
-  for (const tier of tiers) {
-    let c: typeof cands[number] | null = null;
+  const MIN: Record<Tier, number> = { featured: 15, section: 10, work: 6, repo: 1.1 };
+  const dc = (q: C) => Math.hypot(q.x - cx, q.z - cz);
+  for (const req of reqs) {
+    const tier = req.tier;
+    let c: C | null = null;
     let d = MIN[tier];
-    while (!c && d > 0.15) {
-      if (tier === 'featured') c = pick((q) => -Math.hypot(q.x - cx, q.z - cz) * 0.9 + q.y * 0.9 - q.s * 2 - q.r * 2 + rand() * 0.6, d);
-      else if (tier === 'work') c = pick((q) => -Math.hypot(q.x - cx, q.z - cz) * 0.5 - q.s - q.r + rand() * 1.5, d);
-      else c = pick((q) => -q.s * 0.8 - q.r * 0.4 + rand() * 3, d);
+    // 小さな制作物は、どこかの場所の近くに寄せる
+    const an = anchors.length ? anchors[Math.floor(rand() * anchors.length)] : { x: cx, z: cz, y: 0 };
+    const ring = 3 + rand() * 6;
+    while (!c && d > 0.3) {
+      if (tier === 'featured') c = pick((q) => -dc(q) * 0.5 + q.y * 1.2 - q.s * 6 - q.coast * 3 + rand() * 4, d);
+      else if (tier === 'section') c = pick((q) => (req.coast ? q.coast * 4 - (q.coast > 5 ? 20 : 0) : -q.coast * 2) - dc(q) * 0.35 - q.s * 4 + rand() * 5, d);
+      else if (tier === 'work') c = pick((q) => -dc(q) * 0.25 - q.s * 3 - q.coast + rand() * 8, d);
+      else c = pick((q) => -Math.abs(Math.hypot(q.x - an.x, q.z - an.z) - ring) * 1.5 - q.s * 2 + rand() * 2, d);
       d *= 0.8;
     }
-    if (!c) c = { x: cx + (rand() - 0.5), z: cz + (rand() - 0.5), y: 0.3, s: 0, r: 0 };
+    if (!c) c = { x: cx + (rand() - 0.5) * 4, z: cz + (rand() - 0.5) * 4, y: 1, s: 0, coast: 0 };
     taken.push({ x: c.x, z: c.z, d: MIN[tier] });
-    out.push({ x: c.x, z: c.z, y: c.y });
+    const sp = { x: c.x, z: c.z, y: c.y };
+    if (tier !== 'repo') anchors.push(sp);
+    out.push(sp);
   }
   return out;
 }
 
 // ---------- 頂点データ ----------
-/** pos(3) col(3) ext(4: 光る窓か, 建物番号, u, v) */
+/**
+ * pos(3) col(3) ext(4: 光る窓か, 場所の番号, u, v) grp(4: 根元の x, y, z, 種類)
+ * 種類は 0〜3 が場所、4 が木、-1 が地面。ズームに合わせて、種類ごとに建物を「生やす」のに使う。
+ */
 export class Mesh {
-  pos: number[] = []; col: number[] = []; ext: number[] = []; idx: number[] = [];
+  pos: number[] = []; col: number[] = []; ext: number[] = []; grp: number[] = []; idx: number[] = [];
+  g = [0, 0, 0, -1];
   vert(x: number, y: number, z: number, c: number[], emit = 0, id = 0, u = 0, v = 0) {
-    this.pos.push(x, y, z); this.col.push(c[0], c[1], c[2]); this.ext.push(emit, id, u, v);
+    this.pos.push(x, y, z); this.col.push(c[0], c[1], c[2]); this.ext.push(emit, id, u, v); this.grp.push(...this.g);
     return this.pos.length / 3 - 1;
   }
   quad(a: number, b: number, c: number, d: number) { this.idx.push(a, b, c, a, c, d); }
@@ -173,25 +192,27 @@ const hex = (s: string): C3 => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 
 const jit = (c: C3, r: () => number, k = 0.06) => { const f = 1 + (r() - 0.5) * k * 2; return c.map((x) => Math.min(1, x * f)); };
 
 const COL = {
-  sand: hex('#d9c79a'), grass: hex('#7ea35a'), forest: hex('#557c44'), rock: hex('#8c857a'), snow: hex('#eeece4'),
-  floor: hex('#8f8a6a'), soil: [hex('#5b4634'), hex('#6e5640'), hex('#4a3a2c')], wood: hex('#2a211b'),
-  tree: [hex('#3f6a3a'), hex('#4f7a3f'), hex('#365c35')], trunk: hex('#5a4532'),
+  sand: hex('#d6c493'), grass: hex('#7fa457'), grass2: hex('#93b061'), forest: hex('#4f7a40'), rock: hex('#8a8276'), snow: hex('#eeece4'),
+  floor: hex('#8f8a6a'), deep: hex('#4b5a52'),
+  tree: [hex('#3c6a38'), hex('#4c7a3d'), hex('#335a33')],
 };
 
 export function terrainMesh(t: Terrain): Mesh {
   const m = new Mesh();
   const r = rng(t.seed + 3);
+  const f = makeNoise(rng(t.seed + 4));
   for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) {
     const x = ((i / N) * 2 - 1) * R, z = ((j / N) * 2 - 1) * R;
     const y = t.h[j * (N + 1) + i];
     const s = slopeAt(t, x, z);
     let c: C3;
-    if (y < 0) c = COL.floor;
-    else if (y < 0.08) c = COL.sand;
-    else if (s > 1.5) c = COL.rock;
-    else if (y < 0.75) c = COL.grass;
-    else if (y < 1.35) c = COL.forest;
-    else if (y < 2.1) c = COL.rock;
+    if (y < -1.5) c = COL.deep;
+    else if (y < 0) c = COL.floor;
+    else if (y < 0.3) c = COL.sand;
+    else if (s > 1.1) c = COL.rock;
+    else if (y < 2.6) c = f(x * 0.08, z * 0.08, 3) > 0.52 ? COL.grass2 : COL.grass;
+    else if (y < 4.2) c = COL.forest;
+    else if (y < 6.9) c = COL.rock;
     else c = COL.snow;
     m.vert(x, y, z, jit(c, r));
   }
@@ -202,50 +223,11 @@ export function terrainMesh(t: Terrain): Mesh {
   return m;
 }
 
-/** 台座の断面（土の層）と、木の台 */
-export function baseMesh(t: Terrain, m: Mesh) {
-  const S = 160;
-  const rim: number[] = [];
-  for (let k = 0; k <= S; k++) { const a = (k / S) * Math.PI * 2; rim.push(Math.min(heightAt(t, Math.cos(a) * R, Math.sin(a) * R), 0) + 0.01); }
-  const layers = [BASE, -1.05, -0.7];
-  for (let k = 0; k < S; k++) {
-    const a0 = (k / S) * Math.PI * 2, a1 = ((k + 1) / S) * Math.PI * 2;
-    const p = (a: number, rr: number) => [Math.cos(a) * rr, Math.sin(a) * rr];
-    const [x0, z0] = p(a0, R), [x1, z1] = p(a1, R);
-    for (let l = 0; l < layers.length; l++) {
-      const y0 = layers[l];
-      const ya = l + 1 < layers.length ? layers[l + 1] : rim[k], yb = l + 1 < layers.length ? layers[l + 1] : rim[k + 1];
-      const c = COL.soil[l];
-      m.quad(m.vert(x0, y0, z0, c), m.vert(x1, y0, z1, c), m.vert(x1, yb, z1, c), m.vert(x0, ya, z0, c));
-    }
-    // 木の台（少し大きい円）
-    const W = R + 0.35;
-    const [u0, w0] = p(a0, W), [u1, w1] = p(a1, W);
-    m.quad(m.vert(u0, BASE - 0.35, w0, COL.wood), m.vert(u1, BASE - 0.35, w1, COL.wood), m.vert(u1, BASE, w1, COL.wood), m.vert(u0, BASE, w0, COL.wood));
-    m.quad(m.vert(u0, BASE, w0, COL.wood), m.vert(u1, BASE, w1, COL.wood), m.vert(x1, BASE, z1, COL.wood), m.vert(x0, BASE, z0, COL.wood));
-  }
-  return rim;
-}
-
-/** 水面（円）と、断面に見える水の層 */
-export function waterMesh(rim: number[]) {
-  const pos: number[] = [];
-  const S = rim.length - 1;
-  for (let k = 0; k < S; k++) {
-    const a0 = (k / S) * Math.PI * 2, a1 = ((k + 1) / S) * Math.PI * 2;
-    pos.push(0, 0, 0, Math.cos(a1) * R, 0, Math.sin(a1) * R, Math.cos(a0) * R, 0, Math.sin(a0) * R);
-    const x0 = Math.cos(a0) * R, z0 = Math.sin(a0) * R, x1 = Math.cos(a1) * R, z1 = Math.sin(a1) * R;
-    pos.push(x0, rim[k], z0, x1, rim[k + 1], z1, x1, 0, z1, x0, rim[k], z0, x1, 0, z1, x0, 0, z0);
-  }
-  return new Float32Array(pos);
-}
-
 // ---------- 建物 ----------
 function box(m: Mesh, cx: number, y0: number, cz: number, w: number, h: number, d: number, rot: number, c: C3, emit = 0, id = 0) {
   const cs = Math.cos(rot), sn = Math.sin(rot);
   const P = (x: number, y: number, z: number) => [cx + x * cs - z * sn, y, cz + x * sn + z * cs];
   const hw = w / 2, hd = d / 2, y1 = y0 + h;
-  // 側面4つ（u は横の長さ、v は高さ。窓の並びに使う）
   const sides: [number, number, number, number, number][] = [[-hw, -hd, hw, -hd, w], [hw, -hd, hw, hd, d], [hw, hd, -hw, hd, w], [-hw, hd, -hw, -hd, d]];
   const shade = [1, 0.9, 1, 0.9];
   sides.forEach(([ax, az, bx, bz, len], i) => {
@@ -270,98 +252,148 @@ function roof(m: Mesh, cx: number, y0: number, cz: number, w: number, d: number,
   m.idx.push(...e1, ...e2);
 }
 
-function cone(m: Mesh, cx: number, y0: number, cz: number, r: number, h: number, c: C3, rot: number) {
-  const top = m.vert(cx, y0 + h, cz, c);
-  const k = 5;
+/** 角錐（木・灯台の屋根など） */
+function cone(m: Mesh, cx: number, y0: number, cz: number, r: number, h: number, c: C3, rot: number, k = 5, id = 0) {
+  const top = m.vert(cx, y0 + h, cz, c, 0, id);
   const ring: number[] = [];
-  for (let i = 0; i < k; i++) { const a = rot + (i / k) * Math.PI * 2; ring.push(m.vert(cx + Math.cos(a) * r, y0 + h * 0.18, cz + Math.sin(a) * r, c.map((x) => x * (0.8 + 0.2 * Math.cos(a)))));}
+  for (let i = 0; i < k; i++) { const a = rot + (i / k) * Math.PI * 2; ring.push(m.vert(cx + Math.cos(a) * r, y0, cz + Math.sin(a) * r, c.map((x) => x * (0.8 + 0.2 * Math.cos(a))), 0, id)); }
   for (let i = 0; i < k; i++) m.idx.push(ring[i], ring[(i + 1) % k], top);
 }
 
-export interface Built { top: number; beam?: [number, number, number, number] }
+/** 筒（灯台） */
+function tube(m: Mesh, cx: number, y0: number, cz: number, r0: number, r1: number, h: number, bands: C3[], id: number) {
+  const k = 8, nb = bands.length;
+  for (let b = 0; b < nb; b++) {
+    const ya = y0 + (h * b) / nb, yb = y0 + (h * (b + 1)) / nb;
+    const ra = r0 + ((r1 - r0) * b) / nb, rb = r0 + ((r1 - r0) * (b + 1)) / nb;
+    for (let i = 0; i < k; i++) {
+      const a0 = (i / k) * Math.PI * 2, a1 = ((i + 1) / k) * Math.PI * 2;
+      const c = bands[b];
+      m.quad(m.vert(cx + Math.cos(a0) * ra, ya, cz + Math.sin(a0) * ra, c, 0, id), m.vert(cx + Math.cos(a1) * ra, ya, cz + Math.sin(a1) * ra, c, 0, id),
+        m.vert(cx + Math.cos(a1) * rb, yb, cz + Math.sin(a1) * rb, c, 0, id), m.vert(cx + Math.cos(a0) * rb, yb, cz + Math.sin(a0) * rb, c, 0, id));
+    }
+  }
+}
 
-const WALL = { featured: hex('#efe4cf'), work: hex('#b9b3a6') };
+export interface Built { top: number; glow: number }
+
+const WALL_F = hex('#efe4cf');
 const ROOF_F = [hex('#c4553b'), hex('#d0873a'), hex('#3f7f9a')];
 const ROOF_REPO = [hex('#8a7f73'), hex('#7a8590'), hex('#8c7b6b'), hex('#6f7c72')];
 
-/** 建物を1棟つくる。代表作は大きく、窓が灯り、光の柱が立つ。ほかは小さく、色を抑える */
-export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, id: number, style: number, muted: boolean, seed: number): Built {
+/**
+ * 建物を1棟つくる。style は見た目の種類：
+ * tower / hall / stepped（代表作）、workshop / school / home / lighthouse（自己紹介など）、house（ほか）
+ */
+export type Style = 'tower' | 'hall' | 'stepped' | 'workshop' | 'school' | 'home' | 'lighthouse' | 'house';
+
+export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style, id: number, muted: boolean, seed: number): Built {
   const r = rng(seed + id * 131);
   const rot = r() * Math.PI;
+  const fp = tier === 'featured' || tier === 'section' ? 0.8 : tier === 'work' ? 0.5 : 0.25;
   let y0 = Infinity;
-  const fp = tier === 'featured' ? 0.7 : tier === 'work' ? 0.45 : 0.22;
   for (const [dx, dz] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0]]) y0 = Math.min(y0, heightAt(t, s.x + dx * fp * 0.6, s.z + dz * fp * 0.6));
-  y0 -= 0.08;
-  const ground = heightAt(t, s.x, s.z);
-  if (tier === 'featured') {
-    const wall = WALL.featured, rc = ROOF_F[style % 3];
-    if (style % 3 === 0) {
-      // 塔
-      box(m, s.x, y0, s.z, 1.0, ground - y0 + 0.35, 1.0, rot, wall.map((v) => v * 0.8), 0, id);
-      const h = 1.9;
-      box(m, s.x, ground + 0.35, s.z, 0.6, h, 0.6, rot, wall, 1, id);
-      roof(m, s.x, ground + 0.35 + h, s.z, 0.6, 0.6, 0.35, rot, rc, id);
-      return { top: ground + 0.35 + h + 0.35, beam: [s.x, ground + 0.35 + h + 0.35, s.z, 0] };
+  y0 -= 0.12;
+  const g = heightAt(t, s.x, s.z);
+  m.g = [s.x, y0, s.z, TIER_NO[tier]];
+  const ret = (top: number, glow = 0): Built => { m.g = [0, 0, 0, -1]; return { top, glow }; };
+  const W = WALL_F;
+  switch (style) {
+    case 'tower': {
+      box(m, s.x, y0, s.z, 1.1, g - y0 + 0.4, 1.1, rot, W.map((v) => v * 0.8), 0, id);
+      box(m, s.x, g + 0.4, s.z, 0.65, 2.1, 0.65, rot, W, 1, id);
+      roof(m, s.x, g + 2.5, s.z, 0.65, 0.65, 0.4, rot, ROOF_F[0], id);
+      return ret(g + 2.9, 1);
     }
-    if (style % 3 === 1) {
-      // 広い館
-      const h = 0.75;
-      box(m, s.x, y0, s.z, 1.5, ground - y0 + h, 0.9, rot, wall, 1, id);
-      roof(m, s.x, ground + h, s.z, 1.5, 0.9, 0.5, rot, rc, id);
-      box(m, s.x + Math.cos(rot) * 0.55, ground + h, s.z + Math.sin(rot) * 0.55, 0.28, 0.8, 0.28, rot, wall, 1, id);
-      return { top: ground + h + 0.8, beam: [s.x + Math.cos(rot) * 0.55, ground + h + 0.8, s.z + Math.sin(rot) * 0.55, 1] };
+    case 'hall': {
+      box(m, s.x, y0, s.z, 1.7, g - y0 + 0.85, 1.0, rot, W, 1, id);
+      roof(m, s.x, g + 0.85, s.z, 1.7, 1.0, 0.55, rot, ROOF_F[1], id);
+      box(m, s.x + Math.cos(rot) * 0.6, g + 0.85, s.z + Math.sin(rot) * 0.6, 0.3, 0.95, 0.3, rot, W, 1, id);
+      return ret(g + 1.8, 1);
     }
-    // 段の塔
-    box(m, s.x, y0, s.z, 1.0, ground - y0 + 0.6, 1.0, rot, wall, 1, id);
-    box(m, s.x, ground + 0.6, s.z, 0.72, 0.6, 0.72, rot, wall, 1, id);
-    box(m, s.x, ground + 1.2, s.z, 0.46, 0.5, 0.46, rot, wall, 1, id);
-    roof(m, s.x, ground + 1.7, s.z, 0.46, 0.46, 0.3, rot, rc, id);
-    return { top: ground + 2.0, beam: [s.x, ground + 2.0, s.z, 2] };
+    case 'stepped': {
+      box(m, s.x, y0, s.z, 1.1, g - y0 + 0.7, 1.1, rot, W, 1, id);
+      box(m, s.x, g + 0.7, s.z, 0.8, 0.7, 0.8, rot, W, 1, id);
+      box(m, s.x, g + 1.4, s.z, 0.5, 0.55, 0.5, rot, W, 1, id);
+      roof(m, s.x, g + 1.95, s.z, 0.5, 0.5, 0.35, rot, ROOF_F[2], id);
+      return ret(g + 2.3, 1);
+    }
+    case 'workshop': {
+      box(m, s.x, y0, s.z, 1.5, g - y0 + 0.6, 0.9, rot, hex('#d9d2c3'), 0, id);
+      roof(m, s.x, g + 0.6, s.z, 1.5, 0.9, 0.45, rot, hex('#5f7f92'), id);
+      box(m, s.x - Math.cos(rot) * 0.45, g + 0.6, s.z - Math.sin(rot) * 0.45, 0.18, 0.9, 0.18, rot, hex('#8a7f73'), 0, id);
+      return ret(g + 1.5, 0.5);
+    }
+    case 'school': {
+      box(m, s.x, y0, s.z, 1.6, g - y0 + 0.75, 0.7, rot, hex('#e3dccd'), 0, id);
+      box(m, s.x, g + 0.75, s.z, 0.4, 0.7, 0.4, rot, hex('#e3dccd'), 0, id);
+      roof(m, s.x, g + 1.45, s.z, 0.4, 0.4, 0.3, rot, hex('#6a8f5c'), id);
+      return ret(g + 1.75, 0.5);
+    }
+    case 'home': {
+      box(m, s.x, y0, s.z, 1.0, g - y0 + 0.6, 0.8, rot, hex('#ece3d3'), 0, id);
+      roof(m, s.x, g + 0.6, s.z, 1.0, 0.8, 0.5, rot, hex('#b35a44'), id);
+      cone(m, s.x + Math.cos(rot) * 0.9, g - 0.05, s.z + Math.sin(rot) * 0.9, 0.3, 0.9, COL.tree[1], rot, 6, id);
+      return ret(g + 1.1, 0.5);
+    }
+    case 'lighthouse': {
+      box(m, s.x, y0, s.z, 0.9, g - y0 + 0.2, 0.9, rot, hex('#9a958c'), 0, id);
+      tube(m, s.x, g + 0.2, s.z, 0.32, 0.22, 2.2, [hex('#f1eee6'), hex('#c4553b'), hex('#f1eee6'), hex('#c4553b')], id);
+      box(m, s.x, g + 2.4, s.z, 0.34, 0.3, 0.34, 0, hex('#ffd38a'), 0, id);
+      cone(m, s.x, g + 2.7, s.z, 0.28, 0.35, hex('#3a3f44'), 0, 8, id);
+      return ret(g + 3.05, 0.5);
+    }
+    default: {
+      const big = tier === 'work';
+      const w = big ? 0.6 : 0.28, d = big ? 0.45 : 0.22, h = big ? 0.5 + r() * 0.2 : 0.16 + r() * 0.1;
+      const wall = big ? hex('#bdb6a8') : muted ? hex('#7d7a74') : jit(hex('#c9c1b0'), r, 0.08);
+      const rc = big ? hex('#6d7b87') : muted ? hex('#55534f') : ROOF_REPO[Math.floor(r() * ROOF_REPO.length)];
+      box(m, s.x, y0, s.z, w, g - y0 + h, d, rot, wall, 0, id);
+      roof(m, s.x, g + h, s.z, w, d, big ? 0.3 : 0.13, rot, rc, id);
+      return ret(g + h + (big ? 0.3 : 0.13));
+    }
   }
-  if (tier === 'work') {
-    const h = 0.45 + r() * 0.2;
-    box(m, s.x, y0, s.z, 0.6, ground - y0 + h, 0.45, rot, WALL.work, 0, id);
-    roof(m, s.x, ground + h, s.z, 0.6, 0.45, 0.28, rot, hex('#6d7b87'), id);
-    return { top: ground + h + 0.28 };
-  }
-  const h = 0.14 + r() * 0.1;
-  const wall = muted ? hex('#7d7a74') : jit(hex('#c9c1b0'), r, 0.08);
-  const rc = muted ? hex('#55534f') : ROOF_REPO[Math.floor(r() * ROOF_REPO.length)];
-  box(m, s.x, y0, s.z, 0.26, ground - y0 + h, 0.2, rot, wall, 0, id);
-  roof(m, s.x, ground + h, s.z, 0.26, 0.2, 0.12, rot, rc, id);
-  return { top: ground + h + 0.12 };
 }
 
-/** 木を散らす（建物の近くと、急な斜面は避ける） */
+/** 木を散らす（場所の近くと、急な斜面は避ける）。遠くでは見えないので、近づくと生える */
 export function trees(m: Mesh, t: Terrain, avoid: Spot[], seed: number) {
   const r = rng(seed + 77);
   const fbm = makeNoise(rng(seed + 78));
   let n = 0;
-  for (let k = 0; k < 6000 && n < 650; k++) {
-    const x = (r() * 2 - 1) * R * 0.9, z = (r() * 2 - 1) * R * 0.9;
+  for (let k = 0; k < 90000 && n < 7000; k++) {
+    const x = (r() * 2 - 1) * R * 0.92, z = (r() * 2 - 1) * R * 0.92;
     const y = heightAt(t, x, z);
-    if (y < 0.15 || y > 1.7) continue;
-    if (fbm(x * 0.25 + 9, z * 0.25 + 3, 3) < 0.5) continue;
-    if (slopeAt(t, x, z) > 0.8) continue;
-    if (avoid.some((s) => Math.hypot(s.x - x, s.z - z) < 0.55)) continue;
-    const sz = 0.7 + r() * 0.6;
-    cone(m, x, y - 0.02, z, 0.11 * sz, 0.34 * sz, COL.tree[Math.floor(r() * 3)], r() * 6);
+    if (y < 0.5 || y > 5) continue;
+    if (fbm(x * 0.06 + 9, z * 0.06 + 3, 3) < 0.48) continue;
+    if (slopeAt(t, x, z) > 1) continue;
+    if (avoid.some((s) => Math.abs(s.x - x) < 1 && Math.abs(s.z - z) < 1)) continue;
+    const sz = 0.8 + r() * 0.7;
+    m.g = [x, y - 0.05, z, 4];
+    cone(m, x, y - 0.05, z, 0.16 * sz, 0.5 * sz, COL.tree[Math.floor(r() * 3)], r() * 6);
     n++;
   }
+  m.g = [0, 0, 0, -1];
 }
 
-/** 代表作の上に立てる光の柱（加算で重ねる）。pos(3) + (高さの割合, 位相) */
-export function beams(list: [number, number, number, number][]) {
-  const out: number[] = [];
-  const H = 4.2, w = 0.09;
-  for (const [x, y, z, ph] of list) {
+/** 遠くから見たときの、場所の灯り（地面に置く丸い光）と、代表作の光の柱。pos(3) + (割合, 強さ) */
+export function lights(list: { x: number; y: number; z: number; top: number; glow: number }[]) {
+  const disc: number[] = [], beam: number[] = [];
+  for (const l of list) {
+    if (!l.glow) continue;
+    const S = 20, rr = 4.5 * (0.6 + l.glow * 0.4), y = l.y + 0.6;
+    for (let k = 0; k < S; k++) {
+      const a0 = (k / S) * Math.PI * 2, a1 = ((k + 1) / S) * Math.PI * 2;
+      disc.push(l.x, y, l.z, 0, l.glow, l.x + Math.cos(a0) * rr, y, l.z + Math.sin(a0) * rr, 1, l.glow, l.x + Math.cos(a1) * rr, y, l.z + Math.sin(a1) * rr, 1, l.glow);
+    }
+    if (l.glow < 1) continue;
+    const H = 7, w = 0.12;
     const c = [[-w, -w], [w, -w], [w, w], [-w, w]];
     for (let i = 0; i < 4; i++) {
       const [ax, az] = c[i], [bx, bz] = c[(i + 1) % 4];
-      const v = (px: number, py: number, pz: number, tt: number) => out.push(x + px, py, z + pz, tt, ph);
-      v(ax, y, az, 0); v(bx, y, bz, 0); v(bx, y + H, bz, 1);
-      v(ax, y, az, 0); v(bx, y + H, bz, 1); v(ax, y + H, az, 1);
+      const v = (px: number, py: number, pz: number, tt: number) => beam.push(l.x + px, py, l.z + pz, tt, 1);
+      v(ax, l.top, az, 0); v(bx, l.top, bz, 0); v(bx, l.top + H, bz, 1);
+      v(ax, l.top, az, 0); v(bx, l.top + H, bz, 1); v(ax, l.top + H, az, 1);
     }
   }
-  return new Float32Array(out);
+  return { disc: new Float32Array(disc), beam: new Float32Array(beam) };
 }

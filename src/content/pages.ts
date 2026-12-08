@@ -54,38 +54,39 @@ function pinnedShot(st: Story, t: Track) {
 // トップ
 // =========================================================
 /**
- * 最初の画面：その場で作る架空の島の模型。建物の一つひとつが、これまでに作ったもの。
- * 代表作は大きく・灯りがともり・真ん中寄りに置かれ、遠くからでも名前が見える（説明せずに目が向くように）。
- * 近づくと、真ん中の建物の中身が出る。地図を使わない人のために「作品一覧」と、下に普通のページを用意する。
+ * トップはサイト全体が1枚の地図。遠くからは地形だけが見え、近づくと作品や自己紹介の「場所」が建ってくる。
+ * 代表作は大きく・灯りがともり・遠くからでもほのかに光る（説明せずに目が向くように）。
+ * 地図を使わない人・使えない端末のために、同じ中身を「文章で読む」（下の .read）でも読めるようにする。
+ * JS がないときは、一言と文章のページがそのまま普通に読める。
  */
 function hero() {
   return `<section class="il" id="hero" aria-labelledby="hero-h">
   <div class="il-info">
     <p class="il-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span><span>${esc(site.roles)}</span></p>
     <h1 class="il-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span>実際に使われるアプリにする。</span></h1>
-    <p class="il-lead">この島の建物は、これまでに作ったものです。近づくと、中身が見えます。</p>
-    <p class="il-go"><a class="btn" href="#work">代表作を読む<span aria-hidden="true">↓</span></a></p>
+    <p class="il-lead">これまで作ったものと自己紹介を、1つの島の地図にしました。近づくと、見えてきます。</p>
   </div>
-  <div class="il-stage" tabindex="0" aria-label="作品の島。矢印キーで移動、プラスとマイナスで拡大と縮小、0で全体に戻ります">
+  <div class="il-stage" tabindex="0" aria-label="作品の地図。矢印キーで移動、プラスとマイナスで拡大と縮小、0で全体に戻ります">
     <canvas class="il-canvas" aria-hidden="true"></canvas>
     <div class="il-tilt il-tilt--t" aria-hidden="true"></div>
     <div class="il-tilt il-tilt--b" aria-hidden="true"></div>
     <div class="il-labels"></div>
     <aside class="il-card" aria-live="polite" hidden></aside>
     <div class="il-ui">
-      <p class="il-hint"><span class="il-hint-pc">ドラッグで移動・スクロールで拡大・建物を押すと近づきます</span><span class="il-hint-sp">指で移動・ピンチで拡大・建物を押すと近づきます</span></p>
+      <p class="il-hint"><span class="il-hint-pc">スクロールで拡大・ドラッグで移動・ダブルクリックで寄る</span><span class="il-hint-sp">ピンチで拡大・指で移動・ダブルタップで寄る</span></p>
       <div class="il-ctrl">
         <button type="button" class="il-b" data-act="in" aria-label="近づく">＋</button>
         <button type="button" class="il-b" data-act="out" aria-label="離れる">－</button>
         <button type="button" class="il-b" data-act="home">全体</button>
-        <button type="button" class="il-b" data-act="list" aria-expanded="false" aria-controls="il-list">作品一覧</button>
-        <button type="button" class="il-b" data-act="new">別の島をつくる</button>
+        <button type="button" class="il-b" data-act="list" aria-expanded="false" aria-controls="il-list">一覧</button>
+        <button type="button" class="il-b" data-act="read">文章で読む</button>
+        <button type="button" class="il-b" data-act="new">別の島</button>
         <span class="il-seed" id="il-seed"></span>
       </div>
     </div>
     <div class="il-list" id="il-list" hidden></div>
   </div>
-  <p class="il-fallback">この端末では島を表示できないため、下のページで作品を紹介しています。</p>
+  <p class="il-fallback">この端末では地図を表示できないため、文章で紹介しています。</p>
   ${memo(siteNotes.hero)}
 </section>`;
 }
@@ -209,6 +210,8 @@ function home(): Page {
     title: site.title,
     description: `${site.name}（${site.affiliation}）のポートフォリオ。${site.sub}`,
     main: `${hero()}
+<div class="read" id="read" tabindex="-1" aria-label="文章で読む">
+<div class="read-bar"><button type="button" class="il-b read-close" id="read-close">← 地図に戻る</button></div>
 <section class="sec" id="work" aria-labelledby="work-h">
   <div class="sec-head reveal">
     <p class="sec-no">01</p>
@@ -222,7 +225,8 @@ ${can()}
 ${how()}
 ${me()}
 ${moreWorks()}
-${contact()}`,
+${contact()}
+</div>`,
   };
 }
 
