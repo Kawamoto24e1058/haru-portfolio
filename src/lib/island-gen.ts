@@ -275,8 +275,8 @@ function tube(m: Mesh, cx: number, y0: number, cz: number, r0: number, r1: numbe
   }
 }
 
-/** top = 屋根の高さ、glow = 周りを明るくする強さ（代表作 1、自己紹介など 0.5、ほか 0） */
-export interface Built { top: number; glow: number }
+/** top = 屋根の高さ、glow = 周りを明るくする強さ（代表作 1、自己紹介など 0.5、ほか 0）、col = 上から近づいたときに画面を埋める色（屋根の色） */
+export interface Built { top: number; glow: number; col: number[] }
 
 const WALL_F = hex('#efe4cf');
 const ROOF_F = [hex('#c4553b'), hex('#d0873a'), hex('#3f7f9a')];
@@ -297,52 +297,52 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
   y0 -= 0.12;
   const g = heightAt(t, s.x, s.z);
   m.g = [s.x, y0, s.z, TIER_NO[tier]];
-  const ret = (top: number, glow = 0): Built => { m.g = [0, 0, 0, -1]; return { top, glow }; };
+  const ret = (top: number, glow: number, col: number[]): Built => { m.g = [0, 0, 0, -1]; return { top, glow, col }; };
   const W = WALL_F;
   switch (style) {
     case 'tower': {
       box(m, s.x, y0, s.z, 1.1, g - y0 + 0.4, 1.1, rot, W.map((v) => v * 0.8), 0, id);
       box(m, s.x, g + 0.4, s.z, 0.65, 2.1, 0.65, rot, W, 1, id);
       roof(m, s.x, g + 2.5, s.z, 0.65, 0.65, 0.4, rot, ROOF_F[0], id);
-      return ret(g + 2.9, 1);
+      return ret(g + 2.9, 1, ROOF_F[0]);
     }
     case 'hall': {
       box(m, s.x, y0, s.z, 1.7, g - y0 + 0.85, 1.0, rot, W, 1, id);
       roof(m, s.x, g + 0.85, s.z, 1.7, 1.0, 0.55, rot, ROOF_F[1], id);
       box(m, s.x + Math.cos(rot) * 0.6, g + 0.85, s.z + Math.sin(rot) * 0.6, 0.3, 0.95, 0.3, rot, W, 1, id);
-      return ret(g + 1.8, 1);
+      return ret(g + 1.8, 1, ROOF_F[1]);
     }
     case 'stepped': {
       box(m, s.x, y0, s.z, 1.1, g - y0 + 0.7, 1.1, rot, W, 1, id);
       box(m, s.x, g + 0.7, s.z, 0.8, 0.7, 0.8, rot, W, 1, id);
       box(m, s.x, g + 1.4, s.z, 0.5, 0.55, 0.5, rot, W, 1, id);
       roof(m, s.x, g + 1.95, s.z, 0.5, 0.5, 0.35, rot, ROOF_F[2], id);
-      return ret(g + 2.3, 1);
+      return ret(g + 2.3, 1, ROOF_F[2]);
     }
     case 'workshop': {
       box(m, s.x, y0, s.z, 1.5, g - y0 + 0.6, 0.9, rot, hex('#d9d2c3'), 2, id);
       roof(m, s.x, g + 0.6, s.z, 1.5, 0.9, 0.45, rot, hex('#5f7f92'), id);
       box(m, s.x - Math.cos(rot) * 0.45, g + 0.6, s.z - Math.sin(rot) * 0.45, 0.18, 0.9, 0.18, rot, hex('#8a7f73'), 0, id);
-      return ret(g + 1.5, 0.5);
+      return ret(g + 1.5, 0.5, hex('#5f7f92'));
     }
     case 'school': {
       box(m, s.x, y0, s.z, 1.6, g - y0 + 0.75, 0.7, rot, hex('#e3dccd'), 2, id);
       box(m, s.x, g + 0.75, s.z, 0.4, 0.7, 0.4, rot, hex('#e3dccd'), 0, id);
       roof(m, s.x, g + 1.45, s.z, 0.4, 0.4, 0.3, rot, hex('#6a8f5c'), id);
-      return ret(g + 1.75, 0.5);
+      return ret(g + 1.75, 0.5, hex('#6a8f5c'));
     }
     case 'home': {
       box(m, s.x, y0, s.z, 1.0, g - y0 + 0.6, 0.8, rot, hex('#ece3d3'), 2, id);
       roof(m, s.x, g + 0.6, s.z, 1.0, 0.8, 0.5, rot, hex('#b35a44'), id);
       cone(m, s.x + Math.cos(rot) * 0.9, g - 0.05, s.z + Math.sin(rot) * 0.9, 0.3, 0.9, COL.tree[1], rot, 6, id);
-      return ret(g + 1.1, 0.5);
+      return ret(g + 1.1, 0.5, hex('#b35a44'));
     }
     case 'lighthouse': {
       box(m, s.x, y0, s.z, 0.9, g - y0 + 0.2, 0.9, rot, hex('#9a958c'), 0, id);
       tube(m, s.x, g + 0.2, s.z, 0.32, 0.22, 2.2, [hex('#f1eee6'), hex('#c4553b'), hex('#f1eee6'), hex('#c4553b')], id);
       box(m, s.x, g + 2.4, s.z, 0.34, 0.3, 0.34, 0, hex('#ffd38a'), 3, id);
       cone(m, s.x, g + 2.7, s.z, 0.28, 0.35, hex('#3a3f44'), 0, 8, id);
-      return ret(g + 3.05, 0.5);
+      return ret(g + 3.05, 0.5, hex('#c4553b'));
     }
     default: {
       const big = tier === 'work';
@@ -351,7 +351,7 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
       const rc = big ? hex('#6d7b87') : muted ? hex('#55534f') : ROOF_REPO[Math.floor(r() * ROOF_REPO.length)];
       box(m, s.x, y0, s.z, w, g - y0 + h, d, rot, wall, muted ? 0 : 2, id);
       roof(m, s.x, g + h, s.z, w, d, big ? 0.3 : 0.13, rot, rc, id);
-      return ret(g + h + (big ? 0.3 : 0.13));
+      return ret(g + h + (big ? 0.3 : 0.13), 0, rc);
     }
   }
 }

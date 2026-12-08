@@ -35,8 +35,10 @@ const AUTO = [17, 16, 10, 7];
 const NEAR = [12, 11.5, 8, 5.5];
 /** この距離より近づくと、その建物の中に入る */
 const ENTER = [6, 6, 4.2, 3.6];
-/** 中に入るとき、最後に寄る距離 */
-const INSIDE = [2.2, 2.2, 1.6, 1.2];
+/** 中に入るとき、最後に寄る距離（屋根が画面いっぱいになるくらい） */
+const INSIDE = [1.0, 1.0, 0.8, 0.45];
+/** この距離から、画面が建物の色で満ちはじめる */
+const VEIL = [3.2, 3.2, 2.4, 1.6];
 /** 明るくする場所の数の上限（シェーダーの配列の大きさ） */
 const SPOTS = 8;
 
@@ -163,6 +165,7 @@ function uploadRaw(gl: WebGL2RenderingContext, data: Float32Array, layout: [numb
   return { vao, n: data.length / stride, bufs: [b] };
 }
 
+const mix1 = (a: number, b: number, t: number) => a + (b - a) * t;
 const sstep = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 // ---------- 本体 ----------
@@ -178,7 +181,7 @@ export interface IslandUI {
   onExit?: (byHistory: boolean) => void;
 }
 
-interface Placed { item: Item; spot: Spot; top: number; id: number; t: number; glow: number; label: HTMLButtonElement; size?: number[] }
+interface Placed { item: Item; spot: Spot; top: number; id: number; t: number; glow: number; col: number[]; label: HTMLButtonElement; size?: number[] }
 
 export const FOV = 0.7;
 
@@ -206,6 +209,10 @@ export class Island {
   private entering: Placed | null = null;
   /** いま中にいる建物 */
   private inside: Placed | null = null;
+  /** 近づいている建物（画面がこの建物の色で満ちていく） */
+  private approach: Placed | null = null;
+  private veil = 0;
+  private cx = 0; private cz = 0;
   private outZoom = 1;
   /** 外に出た直後は、続くスクロールやピンチで また入ってしまわないようにする */
   private noEnter = 0;
@@ -238,7 +245,7 @@ export class Island {
     const gl = this.gl;
     for (const g of Object.values(this.geo)) if (g) { gl.deleteVertexArray(g.vao); g.bufs.forEach((b) => gl.deleteBuffer(b)); }
     if (this.inside) this.closeRoom();
-    this.inside = this.entering = null;
+    this.inside = this.entering = this.approach = null;
     this.seed = seed;
     const t = this.terrain = makeTerrain(seed);
     const spots = placeAll(t, this.items.map((i) => ({ tier: i.tier, coast: i.coast })), seed);
@@ -247,7 +254,7 @@ export class Island {
     this.placed = this.items.map((item, k) => {
       const id = k + 1;
       const b = building(props, t, spots[k], item.tier, item.style, id, !!item.muted, seed);
-      return { item, spot: spots[k], top: b.top, id, t: TIER_NO[item.tier], glow: b.glow, label: this.label(item, k) };
+      return { item, spot: spots[k], top: b.top, id, t: TIER_NO[item.tier], glow: b.glow, col: b.col, label: this.label(item, k) };
     });
     trees(props, t, spots, seed);
     let cx = 0, cz = 0, n = 0;
@@ -298,20 +305,33 @@ export class Island {
   private zoomT() { return Math.min(1, Math.max(0, (Math.log(this.d) - Math.log(this.dMin)) / (Math.log(this.dMax) - Math.log(this.dMin)))); }
   /** 遠くは真上から（地図）、近づくほど斜めから（街並み） */
   private pitch() { return 0.72 + 0.8 * sstep(0.15, 0.85, this.zoomT()); }
+  /** 近づいている建物への寄り具合（0 = まだ遠い、1 = 屋根が画面いっぱい） */
+  private nearW(p: Placed) { return sstep(ENTER[p.t] * 1.15, INSIDE[p.t], this.d); }
   private update() {
-    const p = this.pitch();
+    let p = this.pitch();
     const gy = Math.max(0, heightAt(this.terrain, this.tx, this.tz));
     this.ty = gy * sstep(40, 12, this.d);
-    this.eye = [this.tx, this.ty + this.d * Math.sin(p), this.tz + this.d * Math.cos(p)];
-    const proj = persp(FOV, this.W / this.H, Math.max(0.05, this.d * 0.03), this.d * 8 + 200, 0);
-    this.vp = mul(proj, lookAt(this.eye, [this.tx, this.ty, this.tz]));
+    this.cx = this.tx; this.cz = this.tz;
+    // 建物に近づくほど、見る所をその屋根へ寄せ、上から覗き込む向きにする（屋根の色が画面を埋めていく）
+    const ap = this.approach;
+    const w = ap ? this.nearW(ap) : 0;
+    if (ap && w > 0) {
+      this.cx += (ap.spot.x - this.cx) * w; this.cz += (ap.spot.z - this.cz) * w;
+      this.ty += (ap.top - this.ty) * w;
+      p += (1.3 - p) * w;
+    }
+    this.veil = this.inside ? 1 : ap ? sstep(VEIL[ap.t], INSIDE[ap.t] * 1.04, this.d) : 0;
+    this.eye = [this.cx, this.ty + this.d * Math.sin(p), this.cz + this.d * Math.cos(p)];
+    const proj = persp(FOV, this.W / this.H, Math.max(0.02, this.d * 0.03), this.d * 8 + 200, 0);
+    this.vp = mul(proj, lookAt(this.eye, [this.cx, this.ty, this.cz]));
     this.ivp = inv(this.vp);
   }
   private clampT() {
     const m = R * 0.9;
     this.tx = Math.min(m, Math.max(-m, this.tx)); this.tz = Math.min(m, Math.max(-m, this.tz));
     // 建物に入るときだけ、ふだんより近くまで寄る
-    this.d = Math.min(this.dMax, Math.max(this.entering || this.inside ? 0.8 : this.dMin, this.d));
+    const ap = this.approach;
+    this.d = Math.min(this.dMax, Math.max(ap ? INSIDE[ap.t] : this.dMin, this.d));
   }
   /** 画面上の点 → 地面（見ている所の高さの面）の点 */
   private ground(sx: number, sy: number) {
@@ -329,14 +349,24 @@ export class Island {
     if (c[3] <= 0) return null;
     return [((c[0] / c[3]) * 0.5 + 0.5) * this.W, (1 - ((c[1] / c[3]) * 0.5 + 0.5)) * this.H];
   }
-  /** 建物の真ん中の高さの、画面上の位置 */
-  private mid(p: Placed) { return this.screen(p.spot.x, p.spot.y + (p.top - p.spot.y) * 0.5 * this.grow[p.t], p.spot.z); }
 
   /** 入ろうとしている間・中にいる間は、地図を動かさない */
-  private get busy() { return !!(this.entering || this.inside); }
+  private get busy() { return !!(this.entering || this.inside || this.leaving); }
+  /** 建物から出て、引いていく途中 */
+  private get leaving() { return !!(this.approach && this.fly && !this.entering && !this.inside); }
+  /** 近づくのをやめる（見えている位置のまま、ふつうの地図に戻す） */
+  private dropApproach() {
+    if (!this.approach) return;
+    this.update();
+    this.tx = this.cx; this.tz = this.cz;
+    this.approach = null;
+    this.clampT();
+  }
 
   pan(x0: number, y0: number, x1: number, y1: number) {
     if (this.busy) return;
+    // 近づいている途中でも、まだ浅ければ（屋根の色が出る前）ふつうに動かせる
+    if (this.approach) { if (this.veil > 0.02) return; this.dropApproach(); }
     const a = this.ground(x0, y0), b = this.ground(x1, y1);
     if (!a || !b) return;
     this.tx += a[0] - b[0]; this.tz += a[1] - b[1];
@@ -350,10 +380,19 @@ export class Island {
       if (this.outZoom > 1.6) this.exit();
       return;
     }
-    if (this.entering) return;
+    if (this.entering || this.leaving) return;
     // 外に出た直後から続いているスクロール・ピンチの間は、入らない時間を延ばす
     const now = performance.now();
     if (now < this.noEnter) this.noEnter = Math.max(this.noEnter, now + 400);
+    // 近づいている建物があるとき：拡大・縮小の量そのままに、屋根の色が満ちたり引いたりする
+    const ap = this.approach;
+    if (ap) {
+      // 色が満ちていく間は、少しゆっくり寄る（変わっていく様子を追えるように）
+      this.d *= Math.pow(k, 0.65); this.autoOff = false; this.clampT(); this.touch();
+      if (k < 1 && this.d <= INSIDE[ap.t] * 1.04) this.openRoom(ap);
+      else if (this.d > ENTER[ap.t] * 1.15) this.dropApproach();
+      return;
+    }
     const a = this.ground(sx, sy);
     this.d *= k; this.autoOff = false; this.clampT(); this.update();
     const b = this.ground(sx, sy);
@@ -375,7 +414,7 @@ export class Island {
         }
       });
       const p = this.placed[best];
-      if (p && (this.d < ENTER[p.t] || atMin) && now > this.noEnter) this.enter(best);
+      if (p && (this.d < ENTER[p.t] || atMin) && now > this.noEnter) { this.approach = p; this.setVeilColor(p); this.setFocus(p); this.touch(); }
     }
   }
   zoomBy(k: number) { this.fly = null; this.zoomAt(this.W / 2, this.H / 2, k); }
@@ -389,6 +428,7 @@ export class Island {
   /** 全体が見える位置へ */
   home(animate = !isMotionOff(), intro = false) {
     if (this.inside) this.exit();
+    this.dropApproach();
     this.entering = null;
     this.selected = null;
     const [x, z] = [this.landC[0] * 0.3, this.landC[1] * 0.3];
@@ -410,39 +450,46 @@ export class Island {
     const d = span / (2 * Math.tan(FOV / 2) * Math.min(1, this.W / this.H));
     this.selected = null;
     this.entering = null;
+    this.dropApproach();
     this.flyTo((x0 + x1) / 2, (z0 + z1) / 2, Math.min(SHOW[TIER_NO[tier]] * 0.6, Math.max(NEAR[TIER_NO[tier]], d)));
   }
   index(key: string) { return this.items.findIndex((i) => i.key === key); }
 
-  /** その建物へ近づいて、中に入る */
+  /** その建物へ近づいて、中に入る（タップ・一覧・メニューから）。ズームで入るときと同じ見え方で、自動で寄る */
   enter(k: number) {
     const p = this.placed[k];
     if (!p || this.inside === p || this.entering === p) return;
     if (this.inside) { this.closeRoom(true); this.inside = null; }
+    if (this.approach !== p) this.dropApproach();
     this.selected = p;
     this.entering = p;
+    this.approach = p;
+    this.setVeilColor(p);
     this.autoOff = false;
     this.setFocus(p);
     if (isMotionOff()) { this.flyTo(p.spot.x, p.spot.z, INSIDE[p.t], false); this.openRoom(p); return; }
-    this.flyTo(p.spot.x, p.spot.z, INSIDE[p.t], true, 900);
+    this.flyTo(p.spot.x, p.spot.z, INSIDE[p.t], true, 1500);
   }
   /** 前と同じ名前で呼べるように */
   select(k: number) { this.enter(k); }
-  /** 建物から出て、少し引いた所へ戻る */
+  /** 建物から出る：中身が消え、建物の色から地図へ引いていく（入るときの逆） */
   exit(byHistory = false) {
-    const p = this.inside ?? this.entering;
+    const p = this.inside ?? this.entering ?? this.approach;
     if (!p) return;
     const was = !!this.inside;
     this.inside = this.entering = null;
+    this.approach = p;
     this.selected = null;
     this.autoOff = true;
     if (was) this.closeRoom();
     this.noEnter = performance.now() + 1200;
-    this.flyTo(p.spot.x, p.spot.z, NEAR[p.t] * 1.3);
+    this.tx = p.spot.x; this.tz = p.spot.z;
+    this.flyTo(p.spot.x, p.spot.z, NEAR[p.t] * 1.3, !isMotionOff(), 1300);
+    if (!this.fly) this.approach = null;
     this.ui.stage.focus({ preventScroll: true });
     if (was) this.ui.onExit?.(byHistory);
   }
-  deselect() { if (this.inside || this.entering) { this.exit(); return; } this.autoOff = true; this.selected = null; this.setFocus(null); this.touch(); }
+  deselect() { if (this.inside || this.entering) { this.exit(); return; } this.dropApproach(); this.autoOff = true; this.selected = null; this.setFocus(null); this.touch(); }
   /** 画面上の点に一番近い場所に入る（まだ見えていない場所は選ばない） */
   pick(sx: number, sy: number) {
     let best = -1, bd = 34;
@@ -460,28 +507,50 @@ export class Island {
   }
 
   // ---------- 建物の中 ----------
+  /** 画面を満たす色：その建物の屋根が、いまの光（時刻）で見える色。中の画面は、文字が読めるところまで同じ色を暗くする */
+  private setVeilColor(p: Placed) {
+    const sk = this.sky;
+    const n = sk.night;
+    const m = mix1(1, mix1(0.84 - 0.2 * n, 1.1 + 0.32 * n, p.glow), 1);
+    const lit = p.col.map((c, i) => Math.min(1, c * (sk.amb[i] * 1.15 + sk.sun[i] * Math.max(sk.dir[1], 0) * 0.95) * m));
+    const lum = 0.2126 * lit[0] + 0.7152 * lit[1] + 0.0722 * lit[2];
+    const f = Math.min(1, 0.3 / Math.max(lum, 1e-3));
+    const css = (c: number[]) => `rgb(${c.map((v) => Math.round(v * 255)).join(' ')})`;
+    this.room.el.style.setProperty('--veil-c', css(lit));
+    this.room.el.style.setProperty('--room-c', css(lit.map((v) => v * f)));
+  }
+  /** 画面を満たす色の濃さを、いまの距離に合わせる */
+  private applyVeil() {
+    const r = this.room.el, v = this.veil;
+    if (v > 0.001 || this.inside) {
+      if (r.hidden) { clearTimeout(this.room.hideT); r.hidden = false; }
+      r.style.opacity = this.inside ? '1' : v.toFixed(3);
+    } else if (!r.hidden && !r.classList.contains('is-open')) { r.hidden = true; r.style.opacity = '0'; }
+    // 色が満ちるほど、名前の札は消していく
+    this.ui.labels.style.opacity = (1 - Math.min(1, v * 1.6)).toFixed(3);
+  }
   private openRoom(p: Placed) {
     const r = this.room;
     clearTimeout(r.hideT);
-    const s = this.mid(p) ?? [this.W / 2, this.H / 2];
-    r.el.style.setProperty('--rx', `${s[0].toFixed(0)}px`);
-    r.el.style.setProperty('--ry', `${s[1].toFixed(0)}px`);
     r.h.textContent = p.item.title;
     r.body.textContent = '';
     r.body.append(p.item.card());
     r.el.classList.toggle('is-wide', !!p.item.wide);
     r.el.dataset.tier = p.item.tier;
     r.el.hidden = false;
+    r.el.style.opacity = '1';
     r.el.scrollTop = 0;
     r.endSince = this.roomAtEnd() ? performance.now() + 500 : Infinity;
     r.push = 0;
     r.armed = false;
     this.outZoom = 1;
-    // 次のフレームで広げる（広がる動きを見せるため）
-    requestAnimationFrame(() => r.el.classList.add('is-open'));
-    this.ui.stage.classList.add('is-inside');
+    this.fly = null;
     this.entering = null;
+    this.approach = p;
     this.inside = p;
+    this.d = INSIDE[p.t];
+    r.el.classList.add('is-open');
+    this.ui.stage.classList.add('is-inside');
     r.out.focus({ preventScroll: true });
     this.ui.onEnter?.(p.item.key);
   }
@@ -491,8 +560,8 @@ export class Island {
     r.el.classList.remove('is-open');
     this.ui.stage.classList.remove('is-inside');
     clearTimeout(r.hideT);
-    const hide = () => { if (!this.inside) { r.el.hidden = true; r.body.textContent = ''; } };
-    if (now || isMotionOff()) { r.el.hidden = true; r.body.textContent = ''; } else r.hideT = window.setTimeout(hide, 520);
+    r.hideT = window.setTimeout(() => { if (!this.inside) r.body.textContent = ''; }, now || isMotionOff() ? 0 : 400);
+    if (now) { r.el.hidden = true; r.el.style.opacity = '0'; }
   }
 
   private setFocus(p: Placed | null) {
@@ -530,8 +599,9 @@ export class Island {
       this.clampT();
       if (k >= 1) this.fly = null;
       this.dirty = true;
-      // 入るときは、建物に着く少し前から中の面を広げる
-      if (this.entering && (k >= 0.72 || !this.fly)) { this.update(); this.openRoom(this.entering); }
+      // 寄りきったら中へ。引ききったら、ふつうの地図へ
+      if (!this.fly && this.entering) this.openRoom(this.entering);
+      else if (!this.fly && this.approach && !this.inside) this.dropApproach();
     } else if (this.entering) this.openRoom(this.entering);
     const anim = !isMotionOff();
     const idle = now - this.lastInput > 2000;
@@ -550,6 +620,7 @@ export class Island {
     const gl = this.gl;
     const sky = this.sky;
     this.update();
+    this.applyVeil();
     for (let i = 0; i < 5; i++) this.grow[i] = sstep(SHOW[i], SHOW[i] * 0.62, this.d);
     this.layout();
     const t = isMotionOff() ? 0 : (now - this.t0) / 1000;
@@ -663,7 +734,7 @@ export class Island {
       if (pts.size === 1) start = { ...p, t: performance.now(), moved: 0 };
       // 入ろうとしている途中で触ったら、入るのをやめる
       if (this.entering) { this.entering = null; this.selected = null; }
-      this.fly = null;
+      if (!this.leaving) this.fly = null;
       this.ui.stage.classList.add('is-drag');
     });
     cv.addEventListener('pointermove', (e) => {
@@ -719,7 +790,7 @@ export class Island {
       e.preventDefault();
       const p = rel(e);
       const k = Math.exp(e.deltaY * (e.ctrlKey ? 0.012 : 0.0018) * (e.deltaMode === 1 ? 16 : 1));
-      this.fly = this.entering ? this.fly : null;
+      this.fly = this.entering || this.leaving ? this.fly : null;
       this.zoomAt(p.x, p.y, k);
     }, { passive: false });
     // スクロールしていちばん上に来た時刻（慣性のスクロールで、うっかり外に出ないように少し待つ）
