@@ -5,7 +5,7 @@
  * いちばん近く：真ん中の場所の中身を出す。
  * 文字はすべて HTML（読み上げ・選択・リンクができるように）。位置だけを毎フレーム合わせる。
  */
-import { Mesh, R, type Spot, type Style, TIER_NO, type Terrain, type Tier, building, heightAt, makeTerrain, placeAll, terrainMesh, trees } from './island-gen';
+import { Mesh, R, type Spot, type Style, TIER_NO, type Terrain, type Tier, type Win, building, heightAt, makeTerrain, placeAll, terrainMesh, trees } from './island-gen';
 import { type M4, inv, lookAt, mul, persp, xf } from './mat4';
 import { isMotionOff, onMotion } from './motion';
 import { frame, onQuality, perf } from './perf';
@@ -35,10 +35,10 @@ const AUTO = [17, 16, 10, 7];
 const NEAR = [12, 11.5, 8, 5.5];
 /** この距離より近づくと、その建物の中に入る */
 const ENTER = [6, 6, 4.2, 3.6];
-/** 中に入るとき、最後に寄る距離（屋根が画面いっぱいになるくらい） */
-const INSIDE = [1.0, 1.0, 0.8, 0.45];
-/** この距離から、画面が建物の色で満ちはじめる */
-const VEIL = [3.2, 3.2, 2.4, 1.6];
+/** 窓の高さが画面の高さの何倍になったら中に入るか（少しはみ出すくらい） */
+const FILL = 1.15;
+/** 窓の灯りの色（昼・夜）。シェーダーの入口の窓と同じ */
+const WIN_DAY = [0.98, 0.86, 0.62], WIN_NIGHT = [1, 0.78, 0.46];
 /** 明るくする場所の数の上限（シェーダーの配列の大きさ） */
 const SPOTS = 8;
 
@@ -79,7 +79,11 @@ void main(){
   if(vPos.y<0.) c=mix(c,uWater*.35,clamp(.25-vPos.y*.3,0.,1.));
   // 窓：1 いつも灯る（夜は強く）、2 夜だけ灯る、3 夜は面ごと光る（灯台）
   float e=vInfo.x;
-  if(e>.5){
+  if(e>3.5){
+    // 入口の窓：枠の内側が灯る（昼は室内の明かり、夜は暖かい灯り）
+    float fr=step(.12,vUv.x)*step(vUv.x,.88)*step(.1,vUv.y)*step(vUv.y,.9);
+    c=mix(c,mix(vec3(.98,.86,.62),vec3(1.,.78,.46),uNight),fr);
+  } else if(e>.5){
     vec3 warm=vec3(1.,.74,.38);
     if(e>2.5) c=mix(c,warm*1.7,uNight*.9);
     else {
@@ -181,7 +185,7 @@ export interface IslandUI {
   onExit?: (byHistory: boolean) => void;
 }
 
-interface Placed { item: Item; spot: Spot; top: number; id: number; t: number; glow: number; col: number[]; label: HTMLButtonElement; size?: number[] }
+interface Placed { item: Item; spot: Spot; top: number; id: number; t: number; glow: number; col: number[]; win: Win; inD: number; label: HTMLButtonElement; size?: number[] }
 
 export const FOV = 0.7;
 
@@ -254,7 +258,7 @@ export class Island {
     this.placed = this.items.map((item, k) => {
       const id = k + 1;
       const b = building(props, t, spots[k], item.tier, item.style, id, !!item.muted, seed);
-      return { item, spot: spots[k], top: b.top, id, t: TIER_NO[item.tier], glow: b.glow, col: b.col, label: this.label(item, k) };
+      return { item, spot: spots[k], top: b.top, id, t: TIER_NO[item.tier], glow: b.glow, col: b.col, win: b.win, inD: b.win.h / (2 * Math.tan(FOV / 2) * FILL), label: this.label(item, k) };
     });
     trees(props, t, spots, seed);
     let cx = 0, cz = 0, n = 0;
@@ -305,23 +309,29 @@ export class Island {
   private zoomT() { return Math.min(1, Math.max(0, (Math.log(this.d) - Math.log(this.dMin)) / (Math.log(this.dMax) - Math.log(this.dMin)))); }
   /** 遠くは真上から（地図）、近づくほど斜めから（街並み） */
   private pitch() { return 0.72 + 0.8 * sstep(0.15, 0.85, this.zoomT()); }
-  /** 近づいている建物への寄り具合（0 = まだ遠い、1 = 屋根が画面いっぱい） */
-  private nearW(p: Placed) { return sstep(ENTER[p.t] * 1.15, INSIDE[p.t], this.d); }
+  /** 近づいている建物への寄り具合（0 = まだ遠い、1 = 窓が画面いっぱい）。距離の比で決める */
+  private nearW(p: Placed) { return sstep(Math.log(ENTER[p.t] * 1.15), Math.log(p.inD), Math.log(this.d)); }
   private update() {
     let p = this.pitch();
     const gy = Math.max(0, heightAt(this.terrain, this.tx, this.tz));
     this.ty = gy * sstep(40, 12, this.d);
     this.cx = this.tx; this.cz = this.tz;
-    // 建物に近づくほど、見る所をその屋根へ寄せ、上から覗き込む向きにする（屋根の色が画面を埋めていく）
+    // 建物に近づくほど、見る所を入口の窓へ寄せ、窓の正面へ回り込んで水平に見る（窓の灯りが画面を埋めていく）
     const ap = this.approach;
     const w = ap ? this.nearW(ap) : 0;
+    let yaw = 0;
     if (ap && w > 0) {
-      this.cx += (ap.spot.x - this.cx) * w; this.cz += (ap.spot.z - this.cz) * w;
-      this.ty += (ap.top - this.ty) * w;
-      p += (1.3 - p) * w;
+      const wn = ap.win;
+      // 窓を早めに画面の真ん中へ持ってくる
+      const wc = sstep(0, 0.55, w);
+      this.cx += (wn.x - this.cx) * wc; this.cz += (wn.z - this.cz) * wc;
+      this.ty += (wn.y - this.ty) * wc;
+      p += (0.04 - p) * sstep(0, 0.75, w);
+      yaw = Math.atan2(wn.nx, wn.nz) * sstep(0, 0.6, w);
     }
-    this.veil = this.inside ? 1 : ap ? sstep(VEIL[ap.t], INSIDE[ap.t] * 1.04, this.d) : 0;
-    this.eye = [this.cx, this.ty + this.d * Math.sin(p), this.cz + this.d * Math.cos(p)];
+    this.veil = this.inside ? 1 : ap ? sstep(Math.log(ap.inD * 3.2), Math.log(ap.inD * 1.03), Math.log(this.d)) : 0;
+    const hz = this.d * Math.cos(p);
+    this.eye = [this.cx + hz * Math.sin(yaw), this.ty + this.d * Math.sin(p), this.cz + hz * Math.cos(yaw)];
     const proj = persp(FOV, this.W / this.H, Math.max(0.02, this.d * 0.03), this.d * 8 + 200, 0);
     this.vp = mul(proj, lookAt(this.eye, [this.cx, this.ty, this.cz]));
     this.ivp = inv(this.vp);
@@ -331,7 +341,7 @@ export class Island {
     this.tx = Math.min(m, Math.max(-m, this.tx)); this.tz = Math.min(m, Math.max(-m, this.tz));
     // 建物に入るときだけ、ふだんより近くまで寄る
     const ap = this.approach;
-    this.d = Math.min(this.dMax, Math.max(ap ? INSIDE[ap.t] : this.dMin, this.d));
+    this.d = Math.min(this.dMax, Math.max(ap ? ap.inD : this.dMin, this.d));
   }
   /** 画面上の点 → 地面（見ている所の高さの面）の点 */
   private ground(sx: number, sy: number) {
@@ -389,7 +399,7 @@ export class Island {
     if (ap) {
       // 色が満ちていく間は、少しゆっくり寄る（変わっていく様子を追えるように）
       this.d *= Math.pow(k, 0.65); this.autoOff = false; this.clampT(); this.touch();
-      if (k < 1 && this.d <= INSIDE[ap.t] * 1.04) this.openRoom(ap);
+      if (k < 1 && this.d <= ap.inD * 1.03) this.openRoom(ap);
       else if (this.d > ENTER[ap.t] * 1.15) this.dropApproach();
       return;
     }
@@ -467,8 +477,8 @@ export class Island {
     this.setVeilColor(p);
     this.autoOff = false;
     this.setFocus(p);
-    if (isMotionOff()) { this.flyTo(p.spot.x, p.spot.z, INSIDE[p.t], false); this.openRoom(p); return; }
-    this.flyTo(p.spot.x, p.spot.z, INSIDE[p.t], true, 1500);
+    if (isMotionOff()) { this.flyTo(p.spot.x, p.spot.z, p.inD, false); this.openRoom(p); return; }
+    this.flyTo(p.spot.x, p.spot.z, p.inD, true, 1800);
   }
   /** 前と同じ名前で呼べるように */
   select(k: number) { this.enter(k); }
@@ -507,17 +517,16 @@ export class Island {
   }
 
   // ---------- 建物の中 ----------
-  /** 画面を満たす色：その建物の屋根が、いまの光（時刻）で見える色。中の画面は、文字が読めるところまで同じ色を暗くする */
+  /** 画面を満たす色：入口の窓の灯り（時刻で変わる）。中の画面は、灯りに建物の屋根の色を混ぜ、文字が読める濃さにしたもの */
   private setVeilColor(p: Placed) {
-    const sk = this.sky;
-    const n = sk.night;
-    const m = mix1(1, mix1(0.84 - 0.2 * n, 1.1 + 0.32 * n, p.glow), 1);
-    const lit = p.col.map((c, i) => Math.min(1, c * (sk.amb[i] * 1.15 + sk.sun[i] * Math.max(sk.dir[1], 0) * 0.95) * m));
-    const lum = 0.2126 * lit[0] + 0.7152 * lit[1] + 0.0722 * lit[2];
+    const n = this.sky.night;
+    const light = WIN_DAY.map((c, i) => mix1(c, WIN_NIGHT[i], n));
+    const room = light.map((c, i) => mix1(c, p.col[i], 0.72));
+    const lum = 0.2126 * room[0] + 0.7152 * room[1] + 0.0722 * room[2];
     const f = Math.min(1, 0.3 / Math.max(lum, 1e-3));
     const css = (c: number[]) => `rgb(${c.map((v) => Math.round(v * 255)).join(' ')})`;
-    this.room.el.style.setProperty('--veil-c', css(lit));
-    this.room.el.style.setProperty('--room-c', css(lit.map((v) => v * f)));
+    this.room.el.style.setProperty('--veil-c', css(light));
+    this.room.el.style.setProperty('--room-c', css(room.map((v) => v * f)));
   }
   /** 画面を満たす色の濃さを、いまの距離に合わせる */
   private applyVeil() {
@@ -526,8 +535,9 @@ export class Island {
       if (r.hidden) { clearTimeout(this.room.hideT); r.hidden = false; }
       r.style.opacity = this.inside ? '1' : v.toFixed(3);
     } else if (!r.hidden && !r.classList.contains('is-open')) { r.hidden = true; r.style.opacity = '0'; }
-    // 色が満ちるほど、名前の札は消していく
-    this.ui.labels.style.opacity = (1 - Math.min(1, v * 1.6)).toFixed(3);
+    // 窓の前へ回り込むころには、名前の札を消しておく（奥の建物の札が壁に重ならないように）
+    const w = this.approach ? this.nearW(this.approach) : 0;
+    this.ui.labels.style.opacity = (1 - Math.max(sstep(0.25, 0.5, w), Math.min(1, v * 1.6))).toFixed(3);
   }
   private openRoom(p: Placed) {
     const r = this.room;
@@ -548,7 +558,7 @@ export class Island {
     this.entering = null;
     this.approach = p;
     this.inside = p;
-    this.d = INSIDE[p.t];
+    this.d = p.inD;
     r.el.classList.add('is-open');
     this.ui.stage.classList.add('is-inside');
     r.out.focus({ preventScroll: true });

@@ -275,8 +275,29 @@ function tube(m: Mesh, cx: number, y0: number, cz: number, r0: number, r1: numbe
   }
 }
 
-/** top = 屋根の高さ、glow = 周りを明るくする強さ（代表作 1、自己紹介など 0.5、ほか 0）、col = 上から近づいたときに画面を埋める色（屋根の色） */
-export interface Built { top: number; glow: number; col: number[] }
+/** 入口の窓：中心、外向きの向き（水平）、幅と高さ */
+export interface Win { x: number; y: number; z: number; nx: number; nz: number; w: number; h: number }
+/** top = 屋根の高さ、glow = 周りを明るくする強さ（代表作 1、自己紹介など 0.5、ほか 0）、col = 屋根の色、win = 近づくと入れる窓 */
+export interface Built { top: number; glow: number; col: number[]; win: Win }
+
+const WIN_FRAME = hex('#4a3a2c');
+/**
+ * 入口の窓を1枚、箱の壁に付ける。地図はいつも南（+z）から見ているので、いちばん南を向いた壁を選ぶ。
+ * 窓の面は ext の emit = 4（枠と灯り）、u, v は 0〜1。
+ */
+function entry(m: Mesh, cx: number, cz: number, w: number, d: number, rot: number, y: number, ww: number, wh: number, id: number): Win {
+  const cs = Math.cos(rot), sn = Math.sin(rot);
+  const faces: [number, number, number][] = [[0, -1, d / 2], [1, 0, w / 2], [0, 1, d / 2], [-1, 0, w / 2]];
+  let best = faces[0], bz = -Infinity;
+  for (const f of faces) { const nz = f[0] * sn + f[1] * cs; if (nz > bz) { bz = nz; best = f; } }
+  const nx = best[0] * cs - best[1] * sn, nz = best[0] * sn + best[1] * cs;
+  const off = best[2] + 0.006;
+  const x = cx + nx * off, z = cz + nz * off;
+  const tx = nz, tz = -nx;
+  const v = (a: number, b: number) => m.vert(x + tx * (a - 0.5) * ww, y + (b - 0.5) * wh, z + tz * (a - 0.5) * ww, WIN_FRAME, 4, id, a, b);
+  m.quad(v(0, 0), v(1, 0), v(1, 1), v(0, 1));
+  return { x, y, z, nx, nz, w: ww, h: wh };
+}
 
 const WALL_F = hex('#efe4cf');
 const ROOF_F = [hex('#c4553b'), hex('#d0873a'), hex('#3f7f9a')];
@@ -297,23 +318,27 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
   y0 -= 0.12;
   const g = heightAt(t, s.x, s.z);
   m.g = [s.x, y0, s.z, TIER_NO[tier]];
-  const ret = (top: number, glow: number, col: number[]): Built => { m.g = [0, 0, 0, -1]; return { top, glow, col }; };
+  let win: Win = { x: s.x, y: g, z: s.z, nx: 0, nz: 1, w: 0.1, h: 0.1 };
+  const ret = (top: number, glow: number, col: number[]): Built => { m.g = [0, 0, 0, -1]; return { top, glow, col, win }; };
   const W = WALL_F;
   switch (style) {
     case 'tower': {
       box(m, s.x, y0, s.z, 1.1, g - y0 + 0.4, 1.1, rot, W.map((v) => v * 0.8), 0, id);
       box(m, s.x, g + 0.4, s.z, 0.65, 2.1, 0.65, rot, W, 1, id);
+      win = entry(m, s.x, s.z, 0.65, 0.65, rot, g + 1.25, 0.2, 0.26, id);
       roof(m, s.x, g + 2.5, s.z, 0.65, 0.65, 0.4, rot, ROOF_F[0], id);
       return ret(g + 2.9, 1, ROOF_F[0]);
     }
     case 'hall': {
       box(m, s.x, y0, s.z, 1.7, g - y0 + 0.85, 1.0, rot, W, 1, id);
+      win = entry(m, s.x, s.z, 1.7, 1.0, rot, g + 0.42, 0.24, 0.3, id);
       roof(m, s.x, g + 0.85, s.z, 1.7, 1.0, 0.55, rot, ROOF_F[1], id);
       box(m, s.x + Math.cos(rot) * 0.6, g + 0.85, s.z + Math.sin(rot) * 0.6, 0.3, 0.95, 0.3, rot, W, 1, id);
       return ret(g + 1.8, 1, ROOF_F[1]);
     }
     case 'stepped': {
       box(m, s.x, y0, s.z, 1.1, g - y0 + 0.7, 1.1, rot, W, 1, id);
+      win = entry(m, s.x, s.z, 1.1, 1.1, rot, g + 0.36, 0.22, 0.28, id);
       box(m, s.x, g + 0.7, s.z, 0.8, 0.7, 0.8, rot, W, 1, id);
       box(m, s.x, g + 1.4, s.z, 0.5, 0.55, 0.5, rot, W, 1, id);
       roof(m, s.x, g + 1.95, s.z, 0.5, 0.5, 0.35, rot, ROOF_F[2], id);
@@ -321,18 +346,21 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
     }
     case 'workshop': {
       box(m, s.x, y0, s.z, 1.5, g - y0 + 0.6, 0.9, rot, hex('#d9d2c3'), 2, id);
+      win = entry(m, s.x, s.z, 1.5, 0.9, rot, g + 0.3, 0.22, 0.26, id);
       roof(m, s.x, g + 0.6, s.z, 1.5, 0.9, 0.45, rot, hex('#5f7f92'), id);
       box(m, s.x - Math.cos(rot) * 0.45, g + 0.6, s.z - Math.sin(rot) * 0.45, 0.18, 0.9, 0.18, rot, hex('#8a7f73'), 0, id);
       return ret(g + 1.5, 0.5, hex('#5f7f92'));
     }
     case 'school': {
       box(m, s.x, y0, s.z, 1.6, g - y0 + 0.75, 0.7, rot, hex('#e3dccd'), 2, id);
+      win = entry(m, s.x, s.z, 1.6, 0.7, rot, g + 0.38, 0.22, 0.28, id);
       box(m, s.x, g + 0.75, s.z, 0.4, 0.7, 0.4, rot, hex('#e3dccd'), 0, id);
       roof(m, s.x, g + 1.45, s.z, 0.4, 0.4, 0.3, rot, hex('#6a8f5c'), id);
       return ret(g + 1.75, 0.5, hex('#6a8f5c'));
     }
     case 'home': {
       box(m, s.x, y0, s.z, 1.0, g - y0 + 0.6, 0.8, rot, hex('#ece3d3'), 2, id);
+      win = entry(m, s.x, s.z, 1.0, 0.8, rot, g + 0.3, 0.2, 0.24, id);
       roof(m, s.x, g + 0.6, s.z, 1.0, 0.8, 0.5, rot, hex('#b35a44'), id);
       cone(m, s.x + Math.cos(rot) * 0.9, g - 0.05, s.z + Math.sin(rot) * 0.9, 0.3, 0.9, COL.tree[1], rot, 6, id);
       return ret(g + 1.1, 0.5, hex('#b35a44'));
@@ -341,6 +369,7 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
       box(m, s.x, y0, s.z, 0.9, g - y0 + 0.2, 0.9, rot, hex('#9a958c'), 0, id);
       tube(m, s.x, g + 0.2, s.z, 0.32, 0.22, 2.2, [hex('#f1eee6'), hex('#c4553b'), hex('#f1eee6'), hex('#c4553b')], id);
       box(m, s.x, g + 2.4, s.z, 0.34, 0.3, 0.34, 0, hex('#ffd38a'), 3, id);
+      win = entry(m, s.x, s.z, 0.34, 0.34, 0, g + 2.55, 0.2, 0.2, id);
       cone(m, s.x, g + 2.7, s.z, 0.28, 0.35, hex('#3a3f44'), 0, 8, id);
       return ret(g + 3.05, 0.5, hex('#c4553b'));
     }
@@ -350,6 +379,7 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
       const wall = big ? hex('#bdb6a8') : muted ? hex('#7d7a74') : jit(hex('#c9c1b0'), r, 0.08);
       const rc = big ? hex('#6d7b87') : muted ? hex('#55534f') : ROOF_REPO[Math.floor(r() * ROOF_REPO.length)];
       box(m, s.x, y0, s.z, w, g - y0 + h, d, rot, wall, muted ? 0 : 2, id);
+      win = entry(m, s.x, s.z, w, d, rot, g + h * 0.5, Math.min(w * 0.4, h * 0.6), h * 0.6, id);
       roof(m, s.x, g + h, s.z, w, d, big ? 0.3 : 0.13, rot, rc, id);
       return ret(g + h + (big ? 0.3 : 0.13), 0, rc);
     }
