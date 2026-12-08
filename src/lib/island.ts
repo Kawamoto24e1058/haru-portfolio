@@ -399,8 +399,8 @@ export class Island {
     // 近づいている建物があるとき：拡大・縮小の量そのままに、屋根の色が満ちたり引いたりする
     const ap = this.approach;
     if (ap) {
-      // 色が満ちていく間は、少しゆっくり寄る（変わっていく様子を追えるように）
-      this.d *= Math.pow(k, 0.65); this.autoOff = false; this.clampT(); this.touch();
+      // 窓は小さいので、ふつうの速さだと入るまでが長い。窓へ向かう間は速く寄り、色が満ちはじめたら少しゆるめる
+      this.d *= Math.pow(k, this.veil > 0 ? 1.4 : 2.4); this.autoOff = false; this.clampT(); this.touch();
       if (k < 1 && this.d <= ap.inD * 1.03) this.openRoom(ap);
       else if (this.d > ENTER[ap.t] * 1.15) this.dropApproach();
       return;
