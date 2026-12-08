@@ -326,8 +326,18 @@ function casePage(st: Story, i: number): Page {
   };
 }
 
+/** 以前の試作（映画館）の URL。リンクを持っている人のために、トップへの案内だけ置く */
+function gonePage(path: string): Page {
+  return {
+    path, slug: 'gone',
+    title: `このページは終了しました ― ${site.name}`,
+    description: '以前の試作ページは終了しました。',
+    main: `<section class="sec gone"><h1 class="sec-h">このページは終了しました</h1><p class="sec-lead">以前の試作（映画館）は、伝えたいことに集中するために片付けました。</p><p><a class="btn" href="/">トップへ</a></p></section>`,
+  };
+}
+
 export function pages(): Page[] {
-  return [home(), ...stories.map(casePage)];
+  return [home(), ...stories.map(casePage), ...['/cinema/', '/cinema/intro/shift/', '/cinema/intro/mogiten/'].map(gonePage)];
 }
 
 /** シェル（index.html）に、ページの中身を差し込む */

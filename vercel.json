@@ -4,18 +4,6 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "trailingSlash": true,
-  "redirects": [
-    {
-      "source": "/cinema",
-      "destination": "/",
-      "permanent": false
-    },
-    {
-      "source": "/cinema/:path+",
-      "destination": "/",
-      "permanent": false
-    }
-  ],
   "headers": [
     {
       "source": "/(.*)",

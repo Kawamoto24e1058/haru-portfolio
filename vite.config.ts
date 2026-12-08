@@ -63,11 +63,6 @@ function sitePages(): Plugin {
         buildCommand: 'npm run build',
         outputDirectory: 'dist',
         trailingSlash: true,
-        // 以前の試作（映画館）の URL は、トップへ案内する
-        redirects: [
-          { source: '/cinema', destination: '/', permanent: false },
-          { source: '/cinema/:path+', destination: '/', permanent: false },
-        ],
         headers: [
           { source: '/(.*)', headers: common },
           { source: '/assets/(.*)', headers: immutable },
