@@ -102,6 +102,10 @@ mark.todo { background: repeating-linear-gradient(-45deg, #FFF3B0 0 6px, #FFE873
 
 html.has-map, html.has-map body { height: 100%; overflow: hidden; overscroll-behavior: none; }
 html.has-map .il { position: fixed; inset: 60px 0 0; background: rgb(54, 69, 84); }
+/* 地図の上では、ブラウザの拡大・ダブルタップ拡大をさせない（地図の拡大だけにする） */
+html.has-map .il, html.has-map .top { touch-action: none; }
+html.has-map .il-card, html.has-map .il-list { touch-action: pan-y; }
+html.has-map .read.is-open { touch-action: auto; }
 html.has-map .il-stage { display: block; position: absolute; inset: 0; outline-offset: -3px; }
 html.has-map .il-info { position: absolute; z-index: 3; left: 16px; top: 16px; width: min(27rem, 100% - 32px); margin: 0; padding: 16px 18px;
   border: 1px solid var(--line); border-radius: 8px; background: rgba(10, 10, 11, .8); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
@@ -199,6 +203,13 @@ html.has-map .read .sec:first-of-type { padding-top: 56px; }
   .il-stage:has(.il-card.is-on) .il-ui { display: none; }
 }
 .motion-off .il-lb, .motion-off .il-card { animation: none; }
+
+/* 始まりの地球儀。降りきったら、下の地図へ溶けるように切り替える */
+.il-globe { position: absolute; inset: 0; z-index: 6; width: 100%; height: 100%; display: block; background: #03050a; transition: opacity .7s ease; }
+.il-globe.is-out { opacity: 0; pointer-events: none; }
+.il-skip { position: absolute; z-index: 7; right: 16px; bottom: 16px; }
+.il.is-intro .il-ui, .il.is-intro .il-labels { visibility: hidden; }
+html.has-map .il.is-intro .il-info { z-index: 7; }
 
 /* ---------- できること ---------- */
 .skills { width: var(--wrap); margin: 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; }

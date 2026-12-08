@@ -84,17 +84,29 @@ void main(){
   o=vec4(c*a,a);
 }`;
 const GLOW_VS = `#version 300 es
-layout(location=0) in vec3 aPos; layout(location=1) in vec2 aB; uniform mat4 uVP; out vec2 vB;
-void main(){ vB=aB; gl_Position=uVP*vec4(aPos,1.); }`;
+layout(location=0) in vec3 aPos; layout(location=1) in vec2 aB; layout(location=2) in vec2 aOff;
+uniform mat4 uVP; uniform float uRad; out vec2 vB; out float vPh;
+void main(){
+  vB=aB; vPh=fract(sin(dot(aPos.xz,vec2(12.9898,78.233)))*43758.5);
+  gl_Position=uVP*vec4(aPos+vec3(aOff.x,0.,aOff.y)*uRad,1.);
+}`;
+// 遠くからの灯り：芯の光と、外へ広がる波紋（地図アプリの「ここ」の印のように）。代表作は暖色、自己紹介などは寒色
 const GLOW_FS = `#version 300 es
 precision highp float;
-in vec2 vB; uniform float uT, uOn, uBeam; out vec4 o;
+in vec2 vB; in float vPh; uniform float uT, uOn, uBeam; out vec4 o;
 void main(){
-  float k=1.-vB.x;
-  float a=uBeam>.5 ? pow(k,1.6)*(.3+.12*sin(uT*1.5)) : k*k*(.55+.1*sin(uT*1.2))*vB.y;
+  float a; vec3 c;
+  if(uBeam>.5){ a=pow(1.-vB.x,1.6)*(.3+.12*sin(uT*1.5)); c=vec3(1.,.78,.45); }
+  else {
+    float t=vB.x, hot=step(.9,vB.y);
+    float core=exp(-t*t*60.)*1.4+exp(-t*t*9.)*.35;
+    float ph=fract(uT*.42+vPh), ph2=fract(uT*.42+vPh+.5);
+    float ring=(exp(-pow((t-ph)*10.,2.))*(1.-ph)+exp(-pow((t-ph2)*10.,2.))*(1.-ph2))*.85;
+    a=(core+ring)*mix(.55,1.,hot);
+    c=mix(vec3(.62,.82,1.),vec3(1.,.72,.36),hot);
+  }
   a*=uOn;
-  vec3 c=mix(vec3(.75,.85,1.),vec3(1.,.78,.45),step(.9,vB.y));
-  o=vec4(c*a,a);
+  o=vec4(c*a,min(a,1.));
 }`;
 
 function prog(gl: WebGL2RenderingContext, vs: string, fs: string) {
@@ -156,7 +168,7 @@ export interface IslandUI {
 
 interface Placed { item: Item; spot: Spot; top: number; id: number; t: number; label: HTMLButtonElement; size?: number[] }
 
-const FOV = 0.7;
+export const FOV = 0.7;
 
 export class Island {
   private gl: WebGL2RenderingContext;
@@ -198,7 +210,8 @@ export class Island {
   }
 
   /** 島を作る（作り直す） */
-  build(seed: number) {
+  /** intro=false のときは、地球儀から降りてくる位置（島の真上・いちばん遠く）で止めて待つ */
+  build(seed: number, intro = true) {
     const gl = this.gl;
     for (const g of Object.values(this.geo)) if (g) { gl.deleteVertexArray(g.vao); g.bufs.forEach((b) => gl.deleteBuffer(b)); }
     this.seed = seed;
@@ -222,12 +235,13 @@ export class Island {
     this.geo.props = upload(gl, props);
     const S = R * 12;
     this.geo.water = uploadRaw(gl, new Float32Array([-S, 0, -S, S, 0, -S, S, 0, S, -S, 0, -S, S, 0, S, -S, 0, S]), [[0, 3]]);
-    this.geo.disc = uploadRaw(gl, L.disc, [[0, 3], [1, 2]]);
+    this.geo.disc = uploadRaw(gl, L.disc, [[0, 3], [1, 2], [2, 2]]);
     this.geo.beam = uploadRaw(gl, L.beam, [[0, 3], [1, 2]]);
     this.selected = null;
     this.setFocus(null);
     this.resize();
-    this.home(!isMotionOff(), true);
+    if (intro) this.home(!isMotionOff(), true);
+    else { this.fly = null; this.tx = 0; this.tz = 0; this.d = this.dMax; this.touch(); }
     this.ui.onSeed?.(seed);
   }
 
@@ -248,7 +262,7 @@ export class Island {
   // ---------- カメラ ----------
   private zoomT() { return Math.min(1, Math.max(0, (Math.log(this.d) - Math.log(this.dMin)) / (Math.log(this.dMax) - Math.log(this.dMin)))); }
   /** 遠くは真上から（地図）、近づくほど斜めから（街並み） */
-  private pitch() { return 0.72 + 0.68 * sstep(0.15, 0.85, this.zoomT()); }
+  private pitch() { return 0.72 + 0.8 * sstep(0.15, 0.85, this.zoomT()); }
   private update() {
     const p = this.pitch();
     const gy = Math.max(0, heightAt(this.terrain, this.tx, this.tz));
@@ -309,6 +323,9 @@ export class Island {
     if (intro && animate) { this.tx = x; this.tz = z; this.d = this.dMax; this.fly = { t0: performance.now(), dur: 2000, from: [x, z, this.dMax], to: [x, z, this.dMax * 0.88] }; this.touch(); }
     else this.flyTo(x, z, this.dMax * 0.88, animate);
   }
+  /** 地球儀から引き継ぐときの高さ（島の半分の幅を、地球の上で何ラジアンにするか s から求める） */
+  handoffAlt(s: number) { return (this.dMax * s) / R; }
+  get terrainData() { return this.terrain; }
   /** ある種類の場所が全部入るように寄る（例：代表作） */
   fitTier(tier: Tier) {
     const ps = this.placed.filter((p) => p.item.tier === tier);
@@ -456,14 +473,18 @@ export class Island {
     gl.useProgram(this.glow.p);
     gl.uniformMatrix4fv(this.glow.u('uVP'), false, this.vp);
     gl.uniform1f(this.glow.u('uT'), t);
-    for (const [g, on, beam] of [[this.geo.disc, sstep(30, 80, this.d), 0], [this.geo.beam, this.grow[0] * sstep(8, 30, this.d), 1]] as const) {
+    // 丸い光は、画面上でいつも同じくらいの大きさに見えるよう、距離に合わせて広げる。山に隠れないよう前面に描く
+    gl.uniform1f(this.glow.u('uRad'), this.d * 0.075 * Math.min(1, this.W / this.H));
+    for (const [g, on, beam] of [[this.geo.disc, sstep(18, 55, this.d), 0], [this.geo.beam, this.grow[0] * sstep(8, 30, this.d), 1]] as const) {
       if (!g || !g.n || on < 0.01) continue;
+      if (beam) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
       gl.uniform1f(this.glow.u('uOn'), on);
       gl.uniform1f(this.glow.u('uBeam'), beam);
       gl.bindVertexArray(g.vao);
       gl.drawArrays(gl.TRIANGLES, 0, g.n);
     }
     gl.bindVertexArray(null);
+    gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
   }
 
@@ -560,7 +581,9 @@ export class Island {
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', up);
     // サイト全体が地図なので、ホイールとトラックパッドのピンチはいつも地図の拡大縮小にする（ページの拡大にしない）
-    cv.addEventListener('wheel', (e) => {
+    this.ui.stage.addEventListener('wheel', (e) => {
+      // 中身の面・一覧の上では、その中のスクロールに任せる（ピンチは除く）
+      if ((e.target as HTMLElement).closest?.('.il-card, .il-list') && !e.ctrlKey) return;
       e.preventDefault();
       const p = rel(e);
       const k = Math.exp(e.deltaY * (e.ctrlKey ? 0.012 : 0.0018) * (e.deltaMode === 1 ? 16 : 1));

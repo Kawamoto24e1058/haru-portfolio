@@ -1,7 +1,9 @@
 import './styles/main.css';
 import { Band } from './lib/band';
 import { RANGE_DAYS, buildDots, dotDate, dotLabel } from './lib/dots';
-import { type Item, Island } from './lib/island';
+import { FOV, type Item, Island } from './lib/island';
+import { islandImage } from './lib/island-gen';
+import { playGlobe } from './lib/globe';
 import { process, stories, tracks } from './content/data';
 import { isMotionOff, onMotion, setMotionOff } from './lib/motion';
 import { initialQuality, onQuality } from './lib/perf';
@@ -128,21 +130,51 @@ function initIsland() {
   sec.classList.add('is-js');
   const foot = document.querySelector('.foot');
   if (foot) read.append(foot);
-  // iPhone の Safari で、ピンチがページの拡大にならないように
-  document.addEventListener('gesturestart', (e) => e.preventDefault());
+  // 地図の上でのピンチ・Ctrl+ホイールが、ページ（サイト）の拡大にならないようにする。
+  // 「文章で読む」を開いている間は、文字を大きくできるよう元に戻す
+  const vp = document.querySelector<HTMLMetaElement>('meta[name="viewport"]');
+  const vpBase = vp?.content ?? '';
+  const lockZoom = (on: boolean) => { if (vp) vp.content = on ? `${vpBase}, maximum-scale=1, user-scalable=no` : vpBase; };
+  lockZoom(true);
+  const reading = () => read.classList.contains('is-open');
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => { if (!reading()) e.preventDefault(); });
+  document.addEventListener('wheel', (e) => { if (e.ctrlKey && !reading()) e.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && !reading()) e.preventDefault(); }, { passive: false });
 
   const q = Number(new URLSearchParams(location.search).get('seed'));
   const fresh = () => 1 + Math.floor(Math.random() * 99999);
-  island.build(Number.isInteger(q) && q > 0 && q < 1e6 ? q : fresh());
+  // 始まり：宇宙の地球儀から、この島へ降りてくる（1回の訪問で1回だけ。演出オフでは出さない）
+  let seen = false;
+  try { seen = sessionStorage.getItem('globe') === '1'; } catch { /* 保存できない環境 */ }
+  const globe = sec.querySelector<HTMLCanvasElement>('.il-globe');
+  const skip = sec.querySelector<HTMLButtonElement>('.il-skip');
+  const intro = !!globe && !!skip && !seen && !isMotionOff();
+  island.build(Number.isInteger(q) && q > 0 && q < 1e6 ? q : fresh(), !intro);
+  if (intro && globe && skip) {
+    try { sessionStorage.setItem('globe', '1'); } catch { /* noop */ }
+    sec.classList.add('is-intro');
+    globe.hidden = false; skip.hidden = false;
+    const S = 0.05;
+    const finish = playGlobe(globe, {
+      fov: FOV, ...islandImage(island.terrainData), s: S, endAlt: island.handoffAlt(S),
+      onHandoff: () => { sec.classList.remove('is-intro'); skip.remove(); island.home(true); },
+      onDone: () => globe.remove(),
+    });
+    skip.addEventListener('click', finish);
+    globe.addEventListener('pointerdown', finish);
+    globe.addEventListener('wheel', (e) => { e.preventDefault(); finish(); }, { passive: false });
+    addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') finish(); }, { once: true });
+  }
 
   // 文章で読む
   const openRead = (id?: string) => {
+    lockZoom(false);
     read.classList.add('is-open');
     root.classList.add('read-open');
     if (id) document.getElementById(id)?.scrollIntoView({ block: 'start' });
     else { read.scrollTop = 0; read.focus({ preventScroll: true }); }
   };
-  const closeRead = () => { read.classList.remove('is-open'); root.classList.remove('read-open'); stage.focus({ preventScroll: true }); };
+  const closeRead = () => { lockZoom(true); read.classList.remove('is-open'); root.classList.remove('read-open'); stage.focus({ preventScroll: true }); };
   document.getElementById('read-close')?.addEventListener('click', closeRead);
 
   // 上のメニュー（代表作・できること…）は、地図のその場所へ飛ぶ

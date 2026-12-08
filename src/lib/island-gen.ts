@@ -375,15 +375,18 @@ export function trees(m: Mesh, t: Terrain, avoid: Spot[], seed: number) {
   m.g = [0, 0, 0, -1];
 }
 
-/** 遠くから見たときの、場所の灯り（地面に置く丸い光）と、代表作の光の柱。pos(3) + (割合, 強さ) */
+/**
+ * 遠くから見たときの、場所の灯り（地面に置く丸い光）と、代表作の光の柱。
+ * 丸い光は 中心(3) + (中心からの割合, 強さ) + 向き(2)。半径は描くときに距離に合わせて決める。柱は pos(3) + (高さの割合, 強さ)
+ */
 export function lights(list: { x: number; y: number; z: number; top: number; glow: number }[]) {
   const disc: number[] = [], beam: number[] = [];
   for (const l of list) {
     if (!l.glow) continue;
-    const S = 20, rr = 4.5 * (0.6 + l.glow * 0.4), y = l.y + 0.6;
+    const S = 28, y = l.y + 0.6;
     for (let k = 0; k < S; k++) {
       const a0 = (k / S) * Math.PI * 2, a1 = ((k + 1) / S) * Math.PI * 2;
-      disc.push(l.x, y, l.z, 0, l.glow, l.x + Math.cos(a0) * rr, y, l.z + Math.sin(a0) * rr, 1, l.glow, l.x + Math.cos(a1) * rr, y, l.z + Math.sin(a1) * rr, 1, l.glow);
+      disc.push(l.x, y, l.z, 0, l.glow, 0, 0, l.x, y, l.z, 1, l.glow, Math.cos(a0), Math.sin(a0), l.x, y, l.z, 1, l.glow, Math.cos(a1), Math.sin(a1));
     }
     if (l.glow < 1) continue;
     const H = 7, w = 0.12;
@@ -396,4 +399,26 @@ export function lights(list: { x: number; y: number; z: number; top: number; glo
     }
   }
   return { disc: new Float32Array(disc), beam: new Float32Array(beam) };
+}
+
+/** 地球儀に貼る、上から見た島の絵（RGBA）。a は陸ほど 1、浅い海ほど少し残す */
+export function islandImage(t: Terrain) {
+  const n = N + 1;
+  const img = new Uint8Array(n * n * 4);
+  const sun = [-0.45, 0.8, 0.4], sl = Math.hypot(...sun);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const y = t.h[j * n + i];
+    const gx = (t.h[j * n + Math.min(n - 1, i + 1)] - t.h[j * n + Math.max(0, i - 1)]) / (2 * (2 * R / N));
+    const gz = (t.h[Math.min(n - 1, j + 1) * n + i] - t.h[Math.max(0, j - 1) * n + i]) / (2 * (2 * R / N));
+    const nl = Math.hypot(gx, 1, gz);
+    const dif = Math.max(0, (-gx * sun[0] + sun[1] - gz * sun[2]) / (nl * sl));
+    const s = Math.hypot(gx, gz);
+    let c: C3 = y < 0 ? COL.sand : y < 0.3 ? COL.sand : s > 1.1 ? COL.rock : y < 2.6 ? COL.grass : y < 4.2 ? COL.forest : y < 6.9 ? COL.rock : COL.snow;
+    const k = 0.42 + 0.75 * dif;
+    const a = y >= 0 ? 1 : Math.max(0, 1 + y / 2.2) * 0.35;
+    const o = (j * n + i) * 4;
+    for (let q = 0; q < 3; q++) img[o + q] = Math.min(255, c[q] * k * 255);
+    img[o + 3] = a * 255;
+  }
+  return { img, size: n };
 }

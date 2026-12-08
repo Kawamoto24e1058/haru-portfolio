@@ -86,6 +86,8 @@ function hero() {
     </div>
     <div class="il-list" id="il-list" hidden></div>
   </div>
+  <canvas class="il-globe" aria-hidden="true" hidden></canvas>
+  <button type="button" class="il-b il-skip" hidden>スキップ</button>
   <p class="il-fallback">この端末では地図を表示できないため、文章で紹介しています。</p>
   ${memo(siteNotes.hero)}
 </section>`;
