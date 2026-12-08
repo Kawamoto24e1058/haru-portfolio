@@ -207,6 +207,8 @@ html.has-map .read .sec:first-of-type { padding-top: 56px; }
 /* 始まりの地球儀。降りきったら、下の地図へ溶けるように切り替える */
 .il-globe { position: absolute; inset: 0; z-index: 6; width: 100%; height: 100%; display: block; background: #03050a; transition: opacity .7s ease; }
 .il-globe.is-out { opacity: 0; pointer-events: none; }
+/* 2回目以降の表示（地球儀を出さないとき）は、黒い面を残さない */
+.il-globe[hidden], .il-skip[hidden] { display: none; }
 .il-skip { position: absolute; z-index: 7; right: 16px; bottom: 16px; }
 .il.is-intro .il-ui, .il.is-intro .il-labels { visibility: hidden; }
 html.has-map .il.is-intro .il-info { z-index: 7; }
