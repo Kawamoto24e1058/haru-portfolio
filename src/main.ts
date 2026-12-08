@@ -171,21 +171,20 @@ function initIsland() {
 
   const q = Number(new URLSearchParams(location.search).get('seed'));
   const fresh = () => 1 + Math.floor(Math.random() * 99999);
-  // 始まり：宇宙の地球儀から、この島へ降りてくる（1回の訪問で1回だけ。演出オフでは出さない）
-  let seen = false;
-  try { seen = sessionStorage.getItem('globe') === '1'; } catch { /* 保存できない環境 */ }
+  // 始まり：宇宙の地球儀から、この島へ降りてくる（読み込むたびに毎回。演出オフでは出さない。スキップできる）
   const globe = sec.querySelector<HTMLCanvasElement>('.il-globe');
   const skip = sec.querySelector<HTMLButtonElement>('.il-skip');
-  const intro = !!globe && !!skip && !seen && !isMotionOff();
+  // ?globe=0 で省ける（確認用）。#shift など場所を指定して開いたときは、その場所へすぐ行く
+  const intro = !!globe && !!skip && !isMotionOff() && new URLSearchParams(location.search).get('globe') !== '0' && !location.hash;
   island.build(Number.isInteger(q) && q > 0 && q < 1e6 ? q : fresh(), !intro);
   if (intro && globe && skip) {
-    try { sessionStorage.setItem('globe', '1'); } catch { /* noop */ }
     sec.classList.add('is-intro');
     globe.hidden = false; skip.hidden = false;
     const S = 0.05;
+    island.pause(true);
     const finish = playGlobe(globe, {
       fov: FOV, ...islandImage(island.terrainData), s: S, endAlt: island.handoffAlt(S), sky: sky0,
-      onHandoff: () => { sec.classList.remove('is-intro'); skip.remove(); island.home(true); },
+      onHandoff: () => { sec.classList.remove('is-intro'); skip.remove(); island.pause(false); island.home(true); },
       onDone: () => globe.remove(),
     });
     skip.addEventListener('click', finish);

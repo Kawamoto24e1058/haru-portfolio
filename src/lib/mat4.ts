@@ -45,3 +45,10 @@ export const xf = (m: M4, x: number, y: number, z: number) => [
   m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13],
   m[2] * x + m[6] * y + m[10] * z + m[14], m[3] * x + m[7] * y + m[11] * z + m[15]];
 
+/** 平行投影（影を作るときの、太陽から見た箱） */
+export function ortho(l: number, r: number, b: number, t: number, n: number, f: number): M4 {
+  const m = new Float32Array(16);
+  m[0] = 2 / (r - l); m[5] = 2 / (t - b); m[10] = -2 / (f - n);
+  m[12] = -(r + l) / (r - l); m[13] = -(t + b) / (t - b); m[14] = -(f + n) / (f - n); m[15] = 1;
+  return m;
+}

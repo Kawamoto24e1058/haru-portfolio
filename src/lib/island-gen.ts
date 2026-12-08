@@ -5,7 +5,7 @@
  */
 
 export const R = 60;          // 地図の半分の大きさ（-R〜R）
-const N = 200;                // 地形の格子の細かさ
+export const N = 260;         // 地形の格子の細かさ
 const HS = 3.4;               // 高さの倍率
 
 // ---------- 乱数とノイズ ----------
@@ -309,6 +309,28 @@ function entry(cx: number, y0: number, cz: number, w: number, h: number, d: numb
 
 const WALL_F = hex('#efe4cf');
 const ROOF_F = [hex('#c4553b'), hex('#d0873a'), hex('#3f7f9a')];
+const DOOR = hex('#5a4536');
+/** 扉：いちばん南を向いた壁の、真ん中から少し横（入口の窓の列と重ならないように）。地面から立てる */
+function door(m: Mesh, cx: number, cz: number, w: number, d: number, rot: number, g: number, dw: number, dh: number, id: number) {
+  const cs = Math.cos(rot), sn = Math.sin(rot);
+  // 4つの壁の外向き（箱の向きで）と、その壁の半分の厚み・横の長さ
+  const f = [[0, -1, d / 2, w], [1, 0, w / 2, d], [0, 1, d / 2, w], [-1, 0, w / 2, d]]
+    .reduce((a, b) => (b[0] * sn + b[1] * cs > a[0] * sn + a[1] * cs ? b : a));
+  const off = -f[3] * 0.27;
+  // 壁の上の横方向（箱の向きで）
+  const lx = f[0] * (f[2] + 0.012) + -f[1] * off, lz = f[1] * (f[2] + 0.012) + f[0] * off;
+  const x = cx + lx * cs - lz * sn, z = cz + lx * sn + lz * cs;
+  const [bw, bd] = f[0] === 0 ? [dw, 0.03] : [0.03, dw];
+  box(m, x, g - 0.05, z, bw, dh + 0.05, bd, rot, DOOR, 0, id);
+}
+/** 煙突：屋根の上、棟から少し横 */
+function chimney(m: Mesh, cx: number, cz: number, w: number, d: number, rot: number, y: number, h: number, c: C3, id: number) {
+  const cs = Math.cos(rot), sn = Math.sin(rot);
+  const lx = w * 0.28, lz = -d * 0.18;
+  const s = Math.min(w, d) * 0.14;
+  box(m, cx + lx * cs - lz * sn, y, cz + lx * sn + lz * cs, s, h, s, rot, c, 0, id);
+}
+
 const ROOF_REPO = [hex('#8a7f73'), hex('#7a8590'), hex('#8c7b6b'), hex('#6f7c72')];
 
 /**
@@ -332,6 +354,7 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
   switch (style) {
     case 'tower': {
       box(m, s.x, y0, s.z, 1.1, g - y0 + 0.4, 1.1, rot, W.map((v) => v * 0.8), 0, id);
+      door(m, s.x, s.z, 1.1, 1.1, rot, g, 0.16, 0.3, id);
       box(m, s.x, g + 0.4, s.z, 0.65, 2.1, 0.65, rot, W, 1, id);
       win = entry(s.x, g + 0.4, s.z, 0.65, 2.1, 0.65, rot, g + 1.25);
       roof(m, s.x, g + 2.5, s.z, 0.65, 0.65, 0.4, rot, ROOF_F[0], id);
@@ -340,6 +363,7 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
     case 'hall': {
       box(m, s.x, y0, s.z, 1.7, g - y0 + 0.85, 1.0, rot, W, 1, id);
       win = entry(s.x, y0, s.z, 1.7, g - y0 + 0.85, 1.0, rot, g + 0.42);
+      door(m, s.x, s.z, 1.7, 1.0, rot, g, 0.2, 0.34, id);
       roof(m, s.x, g + 0.85, s.z, 1.7, 1.0, 0.55, rot, ROOF_F[1], id);
       box(m, s.x + Math.cos(rot) * 0.6, g + 0.85, s.z + Math.sin(rot) * 0.6, 0.3, 0.95, 0.3, rot, W, 1, id);
       return ret(g + 1.8, 1, ROOF_F[1]);
@@ -347,6 +371,7 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
     case 'stepped': {
       box(m, s.x, y0, s.z, 1.1, g - y0 + 0.7, 1.1, rot, W, 1, id);
       win = entry(s.x, y0, s.z, 1.1, g - y0 + 0.7, 1.1, rot, g + 0.36);
+      door(m, s.x, s.z, 1.1, 1.1, rot, g, 0.16, 0.3, id);
       box(m, s.x, g + 0.7, s.z, 0.8, 0.7, 0.8, rot, W, 1, id);
       box(m, s.x, g + 1.4, s.z, 0.5, 0.55, 0.5, rot, W, 1, id);
       roof(m, s.x, g + 1.95, s.z, 0.5, 0.5, 0.35, rot, ROOF_F[2], id);
@@ -355,6 +380,7 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
     case 'workshop': {
       box(m, s.x, y0, s.z, 1.5, g - y0 + 0.6, 0.9, rot, hex('#d9d2c3'), 2, id);
       win = entry(s.x, y0, s.z, 1.5, g - y0 + 0.6, 0.9, rot, g + 0.3);
+      door(m, s.x, s.z, 1.5, 0.9, rot, g, 0.26, 0.36, id);
       roof(m, s.x, g + 0.6, s.z, 1.5, 0.9, 0.45, rot, hex('#5f7f92'), id);
       box(m, s.x - Math.cos(rot) * 0.45, g + 0.6, s.z - Math.sin(rot) * 0.45, 0.18, 0.9, 0.18, rot, hex('#8a7f73'), 0, id);
       return ret(g + 1.5, 0.5, hex('#5f7f92'));
@@ -362,6 +388,7 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
     case 'school': {
       box(m, s.x, y0, s.z, 1.6, g - y0 + 0.75, 0.7, rot, hex('#e3dccd'), 2, id);
       win = entry(s.x, y0, s.z, 1.6, g - y0 + 0.75, 0.7, rot, g + 0.38);
+      door(m, s.x, s.z, 1.6, 0.7, rot, g, 0.18, 0.32, id);
       box(m, s.x, g + 0.75, s.z, 0.4, 0.7, 0.4, rot, hex('#e3dccd'), 0, id);
       roof(m, s.x, g + 1.45, s.z, 0.4, 0.4, 0.3, rot, hex('#6a8f5c'), id);
       return ret(g + 1.75, 0.5, hex('#6a8f5c'));
@@ -369,6 +396,8 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
     case 'home': {
       box(m, s.x, y0, s.z, 1.0, g - y0 + 0.6, 0.8, rot, hex('#ece3d3'), 2, id);
       win = entry(s.x, y0, s.z, 1.0, g - y0 + 0.6, 0.8, rot, g + 0.3);
+      door(m, s.x, s.z, 1.0, 0.8, rot, g, 0.16, 0.3, id);
+      chimney(m, s.x, s.z, 1.0, 0.8, rot, g + 0.6, 0.55, hex('#8a7466'), id);
       roof(m, s.x, g + 0.6, s.z, 1.0, 0.8, 0.5, rot, hex('#b35a44'), id);
       cone(m, s.x + Math.cos(rot) * 0.9, g - 0.05, s.z + Math.sin(rot) * 0.9, 0.3, 0.9, COL.tree[1], rot, 6, id);
       return ret(g + 1.1, 0.5, hex('#b35a44'));
@@ -388,6 +417,8 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
       const rc = big ? hex('#6d7b87') : muted ? hex('#55534f') : ROOF_REPO[Math.floor(r() * ROOF_REPO.length)];
       box(m, s.x, y0, s.z, w, g - y0 + h, d, rot, wall, 2, id);
       win = entry(s.x, y0, s.z, w, g - y0 + h, d, rot, g + h * 0.5);
+      if (big) door(m, s.x, s.z, w, d, rot, g, 0.1, Math.min(0.24, h * 0.5), id);
+      if (r() < 0.45) chimney(m, s.x, s.z, w, d, rot, g + h, (big ? 0.3 : 0.13) + 0.06, wall.map((v) => v * 0.75), id);
       roof(m, s.x, g + h, s.z, w, d, big ? 0.3 : 0.13, rot, rc, id);
       return ret(g + h + (big ? 0.3 : 0.13), 0, rc);
     }

@@ -5,8 +5,8 @@
  * いちばん近く：真ん中の場所の中身を出す。
  * 文字はすべて HTML（読み上げ・選択・リンクができるように）。位置だけを毎フレーム合わせる。
  */
-import { Mesh, R, type Spot, type Style, TIER_NO, type Terrain, type Tier, type Win, building, heightAt, makeTerrain, placeAll, terrainMesh, trees } from './island-gen';
-import { type M4, inv, lookAt, mul, persp, xf } from './mat4';
+import { Mesh, N, R, type Spot, type Style, TIER_NO, type Terrain, type Tier, type Win, building, heightAt, makeTerrain, placeAll, terrainMesh, trees } from './island-gen';
+import { type M4, inv, lookAt, mul, ortho, persp, xf } from './mat4';
 import { isMotionOff, onMotion } from './motion';
 import { frame, onQuality, perf } from './perf';
 import { type Sky, skyAt } from './sky';
@@ -52,6 +52,24 @@ void main(){
   if(aGrp.w>-.5){ float g=uGrow[int(aGrp.w+.5)]; p=aGrp.xyz+(aPos-aGrp.xyz)*g; if(g<.01) p=vec3(0.,-99.,0.); }
   vPos=p; vCol=aCol; vInfo=aExt.xy; vUv=aExt.zw; gl_Position=uVP*vec4(p,1.);
 }`;
+// 影：太陽（夜は月）から見た深さだけを描く
+const SHADOW_VS = `#version 300 es
+layout(location=0) in vec3 aPos; layout(location=3) in vec4 aGrp;
+uniform mat4 uLVP; uniform float uGrow[5];
+void main(){
+  vec3 p=aPos;
+  if(aGrp.w>-.5){ float g=uGrow[int(aGrp.w+.5)]; p=aGrp.xyz+(aPos-aGrp.xyz)*g; if(g<.01) p=vec3(0.,-99.,0.); }
+  gl_Position=uLVP*vec4(p,1.);
+}`;
+const SHADOW_FS = `#version 300 es
+precision mediump float; void main(){}`;
+// 地形の高さ（テクスチャ）と、細かな模様のためのノイズ
+const TERRAIN_GLSL = `
+uniform sampler2D uH;
+float hAt(vec2 xz){ vec2 uv=(xz/${R.toFixed(1)}+1.)*.5; return texture(uH,uv*${(N / (N + 1)).toFixed(6)}+${(0.5 / (N + 1)).toFixed(6)}).r; }
+float hn(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+float vn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f);
+  return mix(mix(hn(i),hn(i+vec2(1.,0.)),f.x),mix(hn(i+vec2(0.,1.)),hn(i+vec2(1.,1.)),f.x),f.y); }`;
 // 明るさのナッジ：代表作・自己紹介などの周りを少し明るく、ほかを少し暗くする（印は付けない）
 const SPOT_GLSL = `
 uniform vec4 uSpots[${SPOTS}]; uniform int uSpotN; uniform float uNight, uNudge;
@@ -70,12 +88,38 @@ const LIT_FS = `#version 300 es
 precision highp float;
 in vec3 vPos, vColS; flat in vec3 vCol; flat in vec2 vInfo; in vec2 vUv;
 uniform vec3 uSun, uSunC, uAmb, uMoon, uMoonC, uEye, uFog, uWater, uEntry; uniform vec2 uFogR; uniform float uT, uFocus, uSmooth;
+uniform highp sampler2DShadow uShadow; uniform mat4 uLVP; uniform vec4 uShadowP;
 ${SPOT_GLSL}
+${TERRAIN_GLSL}
 out vec4 o;
+/** 影（1 = 日なた）。uShadowP = 使うか, 影の範囲の中心 x, z, 半径。端はぼかして消す */
+float shadowAt(vec3 p, vec3 n){
+  if(uShadowP.x<.5) return 1.;
+  float r=uShadowP.w, tex=2.*r/float(textureSize(uShadow,0).x);
+  vec4 l=uLVP*vec4(p+n*tex*1.6,1.); vec3 q=l.xyz/l.w*.5+.5;
+  if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||q.z>1.) return 1.;
+  float s=0.; vec2 ts=vec2(1./float(textureSize(uShadow,0).x));
+  for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++) s+=texture(uShadow,vec3(q.xy+vec2(float(i),float(j))*ts,q.z-.0008));
+  s/=9.;
+  return mix(s,1.,smoothstep(.75,1.,distance(p.xz,uShadowP.yz)/r));
+}
 void main(){
   vec3 n=normalize(cross(dFdx(vPos),dFdy(vPos)));
-  float dif=max(dot(n,uSun),0.), mdf=max(dot(n,uMoon),0.);
-  vec3 c=mix(vCol,vColS,uSmooth)*(uAmb*(.6+.4*n.y)*1.15+uSunC*dif*.95+uMoonC*mdf);
+  vec3 base=mix(vCol,vColS,uSmooth);
+  float ed=distance(vPos,uEye);
+  if(uSmooth>.5){
+    // 地形：高さから求めたなめらかな向きを主にし、少しだけ面の角を残す。近くでは土や草のむらを足す
+    float e=${((2 * R) / N).toFixed(4)};
+    vec2 x=vPos.xz;
+    vec3 ns=normalize(vec3(hAt(x-vec2(e,0.))-hAt(x+vec2(e,0.)),2.*e,hAt(x-vec2(0.,e))-hAt(x+vec2(0.,e))));
+    n=normalize(mix(n,ns,.78));
+    float near=1.-smoothstep(6.,40.,ed);
+    base*=.9+.2*vn(x*1.3)+near*(.16*(vn(x*7.)-.5)+.1*(vn(x*23.)-.5));
+  }
+  float sh=shadowAt(vPos,n);
+  float dif=max(dot(n,uSun),0.)*mix(1.,sh,.72), mdf=max(dot(n,uMoon),0.)*mix(1.,sh,.6);
+  // 影の中も真っ黒にしないよう、空の光（環境光）は残す。面の上向きほど空の光を受ける
+  vec3 c=base*(uAmb*(.55+.45*n.y)*1.15+uSunC*dif*1.+uMoonC*mdf);
   if(vPos.y<0.) c=mix(c,uWater*.35,clamp(.25-vPos.y*.3,0.,1.));
   // 窓：1 いつも灯る（夜は強く）、2 夜だけ灯る、3 夜は面ごと光る（灯台）
   float e=vInfo.x;
@@ -107,15 +151,24 @@ layout(location=0) in vec3 aPos; uniform mat4 uVP; out vec3 vP;
 void main(){ vP=aPos; gl_Position=uVP*vec4(aPos,1.); }`;
 const WATER_FS = `#version 300 es
 precision highp float;
-in vec3 vP; uniform vec3 uEye, uFog, uWater; uniform vec2 uFogR; uniform float uT;
+in vec3 vP; uniform vec3 uEye, uFog, uWater, uAmb, uSunC; uniform vec2 uFogR; uniform float uT;
 ${SPOT_GLSL}
+${TERRAIN_GLSL}
 out vec4 o;
 void main(){
   vec3 v=normalize(uEye-vP);
   float a=mix(.55,.9,pow(1.-abs(v.y),2.));
-  vec3 c=uWater;
+  // 浅いところは明るい青緑で透け、深くなるほど海の色。岸には白い波が寄せては返す
+  float dep=max(-hAt(vP.xz),0.);
+  float sd=smoothstep(0.,2.,dep);
+  vec3 c=mix(uWater*vec3(.85,1.45,1.3)+vec3(.01,.05,.04),uWater,sd);
+  a=mix(.3,a,smoothstep(0.,1.4,dep));
   float s=sin(vP.x*1.7+uT*.6)*sin(vP.z*1.9-uT*.5);
   c*=.95+.05*s;
+  float ed=distance(vP,uEye);
+  float wv=.06+.04*sin(uT*1.1+vP.x*1.3+vP.z*.9)+.03*vn(vP.xz*3.+uT*.2);
+  float fm=(1.-smoothstep(wv*.5,wv,dep))*(.55+.45*vn(vP.xz*9.-uT*.4))*(1.-smoothstep(25.,90.,ed));
+  c=mix(c,vec3(.95,.97,.97)*(uAmb*1.3+uSunC*.75),fm*.6); a=mix(a,.9,fm*.6);
   // 地形の外（下に何もない所）は、地形の上の海と同じ見た目になるように塗りつぶす
   float e=smoothstep(${(R * 0.8).toFixed(1)},${(R * 0.97).toFixed(1)},max(abs(vP.x),abs(vP.z)));
   vec3 pre=mix(c*a,uWater*a+uWater*.35*(1.-a),e); a=mix(a,1.,e); c=pre/a;
@@ -193,7 +246,11 @@ export const FOV = 0.7;
 
 export class Island {
   private gl: WebGL2RenderingContext;
-  private lit; private water;
+  private lit; private water; private shadowP;
+  private hTex: WebGLTexture;
+  /** 影の深さを描く先。品質を落としたときは作らない */
+  private sh: { fb: WebGLFramebuffer; tex: WebGLTexture; size: number } | null = null;
+  private lvp: M4 = new Float32Array(16);
   private geo: { terrain?: Geo; props?: Geo; water?: Geo } = {};
   private placed: Placed[] = [];
   private terrain!: Terrain;
@@ -234,6 +291,10 @@ export class Island {
     this.gl = gl;
     this.lit = prog(gl, LIT_VS, LIT_FS);
     this.water = prog(gl, WATER_VS, WATER_FS);
+    this.shadowP = prog(gl, SHADOW_VS, SHADOW_FS);
+    this.hTex = gl.createTexture()!;
+    this.makeShadow();
+    onQuality(() => this.makeShadow());
     const r = ui.room;
     this.room = { el: r, out: r.querySelector('.il-room-out')!, h: r.querySelector('.il-room-h')!, body: r.querySelector('.il-room-body')!, endSince: Infinity, push: 0, hideT: 0, last: 0, armed: false };
     this.bind();
@@ -275,6 +336,15 @@ export class Island {
       this.spotN++;
     }
     this.geo.terrain = upload(gl, terrainMesh(t));
+    // 地形の高さをテクスチャにする（地形のなめらかな陰影・浅瀬・波打ち際に使う）
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, this.hTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R16F, N + 1, N + 1, 0, gl.RED, gl.FLOAT, t.h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.activeTexture(gl.TEXTURE0);
     this.geo.props = upload(gl, props);
     const S = R * 12;
     this.geo.water = uploadRaw(gl, new Float32Array([-S, 0, -S, S, 0, -S, S, 0, S, -S, 0, -S, S, 0, S, -S, 0, S]), [[0, 3]]);
@@ -284,6 +354,34 @@ export class Island {
     if (intro) this.home(!isMotionOff(), true);
     else { this.fly = null; this.tx = 0; this.tz = 0; this.d = this.dMax; this.touch(); }
     this.ui.onSeed?.(seed);
+  }
+
+  /** 影の描き先を作る（品質 2 は 2048、1 は 1024、0 は影なし） */
+  private makeShadow() {
+    const gl = this.gl;
+    const size = perf.quality >= 2 ? 2048 : perf.quality === 1 ? 1024 : 0;
+    if (this.sh?.size === size) return;
+    if (this.sh) { gl.deleteFramebuffer(this.sh.fb); gl.deleteTexture(this.sh.tex); this.sh = null; }
+    if (!size) return;
+    const tex = gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE2);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size, size);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL);
+    const fb = gl.createFramebuffer()!;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tex, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE0);
+    if (!ok) { gl.deleteFramebuffer(fb); gl.deleteTexture(tex); return; }
+    this.sh = { fb, tex, size };
+    this.touch();
   }
 
   /** 空と光（見ている人の時刻） */
@@ -392,7 +490,12 @@ export class Island {
       if (this.outZoom > 1.6) this.exit();
       return;
     }
-    if (this.entering || this.leaving) return;
+    // 自動で入っている途中：縮める操作で取りやめる（それ以外の操作は待つ）
+    if (this.entering) {
+      if (k <= 1.02) return;
+      this.entering = null; this.fly = null; this.selected = null;
+    }
+    if (this.leaving) return;
     // 外に出た直後から続いているスクロール・ピンチの間は、入らない時間を延ばす
     const now = performance.now();
     if (now < this.noEnter) this.noEnter = Math.max(this.noEnter, now + 400);
@@ -401,6 +504,8 @@ export class Island {
     if (ap) {
       // 窓は小さいので、ふつうの速さだと入るまでが長い。窓へ向かう間は速く寄り、色が満ちはじめたら少しゆるめる
       this.d *= Math.pow(k, this.veil > 0 ? 1.4 : 2.4); this.autoOff = false; this.clampT(); this.touch();
+      // ある程度まで寄ったら、そこから先は自動で窓へ寄って入る（縮めれば取りやめられる）
+      if (k < 1 && this.nearW(ap) > 0.3 && now > this.noEnter) { this.enter(this.placed.indexOf(ap), 1300); return; }
       if (k < 1 && this.d <= ap.inD * 1.03) this.openRoom(ap);
       else if (this.d > ENTER[ap.t] * 1.15) this.dropApproach();
       return;
@@ -468,7 +573,7 @@ export class Island {
   index(key: string) { return this.items.findIndex((i) => i.key === key); }
 
   /** その建物へ近づいて、中に入る（タップ・一覧・メニューから）。ズームで入るときと同じ見え方で、自動で寄る */
-  enter(k: number) {
+  enter(k: number, dur = 1800) {
     const p = this.placed[k];
     if (!p || this.inside === p || this.entering === p) return;
     if (this.inside) { this.closeRoom(true); this.inside = null; }
@@ -480,7 +585,7 @@ export class Island {
     this.autoOff = false;
     this.setFocus(p);
     if (isMotionOff()) { this.flyTo(p.spot.x, p.spot.z, p.inD, false); this.openRoom(p); return; }
-    this.flyTo(p.spot.x, p.spot.z, p.inD, true, 1800);
+    this.flyTo(p.spot.x, p.spot.z, p.inD, true, dur);
   }
   /** 前と同じ名前で呼べるように */
   select(k: number) { this.enter(k); }
@@ -607,9 +712,13 @@ export class Island {
   touch() { this.dirty = true; this.lastInput = performance.now(); this.kick(); }
   kick() { if (!this.raf && this.visible && !document.hidden) this.raf = requestAnimationFrame((n) => this.tick(n)); }
 
+  /** 始まりの地球儀を出している間は、下の地図を描かない（地球儀を なめらかに動かすため） */
+  private paused = false;
+  pause(on: boolean) { this.paused = on; if (!on) this.touch(); }
+
   private tick(now: number) {
     this.raf = 0;
-    if (!this.visible || document.hidden) return;
+    if (!this.visible || document.hidden || this.paused) return;
     if (this.fly) {
       const k = Math.min(1, (now - this.fly.t0) / this.fly.dur);
       const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
@@ -649,6 +758,41 @@ export class Island {
     const t = isMotionOff() ? 0 : (now - this.t0) / 1000;
     const fogR = [this.d * 1.4, this.d * 4.5 + 30];
     const F = sky.fog;
+    // 影：太陽（夜は月）から見て、いま見ている辺りを箱で囲んで深さを描く
+    const sh = this.sh;
+    const shR = Math.min(R * 1.25, Math.max(2.5, this.d * 1.35));
+    if (sh) {
+      const L = sky.night > 0.5 ? [0.36, 0.78, -0.5] : sky.dir;
+      const ll = Math.hypot(L[0], L[1], L[2]);
+      // 動かしたときに影の縁がちらつかないよう、中心を影の画素の格子にそろえる
+      const step = (2 * shR) / sh.size;
+      const c = [Math.round(this.cx / step) * step, this.ty, Math.round(this.cz / step) * step];
+      const far = shR * 3 + 30;
+      const eye = [c[0] + (L[0] / ll) * far * 0.5, c[1] + (L[1] / ll) * far * 0.5, c[2] + (L[2] / ll) * far * 0.5];
+      this.lvp = mul(ortho(-shR, shR, -shR, shR, 0.1, far), lookAt(eye, c));
+      // 描き込む先の深さテクスチャを、読む側から外しておく（同時に使うとエラーになる）
+      gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sh.fb);
+      gl.viewport(0, 0, sh.size, sh.size);
+      gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthMask(true);
+      gl.enable(gl.POLYGON_OFFSET_FILL);
+      gl.polygonOffset(1.5, 3);
+      gl.useProgram(this.shadowP.p);
+      gl.uniformMatrix4fv(this.shadowP.u('uLVP'), false, this.lvp);
+      gl.uniform1fv(this.shadowP.u('uGrow'), this.grow);
+      for (const g of [this.geo.terrain, this.geo.props]) {
+        if (!g) continue;
+        gl.bindVertexArray(g.vao);
+        gl.drawElements(gl.TRIANGLES, g.n, gl.UNSIGNED_INT, 0);
+      }
+      gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    }
+    gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.hTex);
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, sh ? sh.tex : null);
+    gl.activeTexture(gl.TEXTURE0);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     gl.clearColor(F[0], F[1], F[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -667,9 +811,15 @@ export class Island {
       gl.uniform1i(pr.u('uSpotN'), this.spotN);
       gl.uniform1f(pr.u('uNight'), sky.night);
       gl.uniform1f(pr.u('uNudge'), 1);
+      gl.uniform1i(pr.u('uH'), 1);
+      gl.uniform3fv(pr.u('uAmb'), sky.amb);
+      gl.uniform3fv(pr.u('uSunC'), sky.sun);
     };
     common(this.lit);
     gl.uniform3fv(this.lit.u('uSun'), sky.dir);
+    gl.uniform1i(this.lit.u('uShadow'), 2);
+    gl.uniformMatrix4fv(this.lit.u('uLVP'), false, this.lvp);
+    gl.uniform4f(this.lit.u('uShadowP'), sh ? 1 : 0, this.cx, this.cz, shR);
     gl.uniform3fv(this.lit.u('uSunC'), sky.sun);
     gl.uniform3fv(this.lit.u('uAmb'), sky.amb);
     gl.uniform3f(this.lit.u('uMoon'), 0.36, 0.78, -0.5);

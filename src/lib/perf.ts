@@ -15,6 +15,9 @@ const qListeners = new Set<() => void>();
 export const onQuality = (f: () => void) => qListeners.add(f);
 
 let slow = 0;
+/** ?q=0〜2 で品質を固定する（確認用。自動で落とさない） */
+const fixedQ = /^[012]$/.exec(new URLSearchParams(location.search).get('q') ?? '');
+if (fixedQ) perf.quality = Number(fixedQ[0]) as Quality;
 let last = 0;
 
 /** rAF の中で毎フレーム呼ぶ。now は rAF のタイムスタンプ、work は描画処理の時間 */
@@ -28,7 +31,7 @@ export function frame(now: number, work: number) {
   // 50fps を下回る、または描画処理が重いフレームが続いたら品質を1段落とす
   if (gap > 21 || work > 8) slow++;
   else slow = Math.max(0, slow - 1);
-  if (slow > 24 && perf.quality > 0) {
+  if (slow > 24 && perf.quality > 0 && !fixedQ) {
     perf.quality = (perf.quality - 1) as Quality;
     slow = 0;
     qListeners.forEach((f) => f());
@@ -37,6 +40,7 @@ export function frame(now: number, work: number) {
 
 /** 低スペックの手がかりがあれば、最初から品質を下げておく */
 export function initialQuality() {
+  if (fixedQ) return;
   const nav = navigator as Navigator & { deviceMemory?: number };
   if ((nav.hardwareConcurrency && nav.hardwareConcurrency <= 2) || (nav.deviceMemory && nav.deviceMemory <= 2)) perf.quality = 1;
 }
