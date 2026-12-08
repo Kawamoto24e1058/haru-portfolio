@@ -92,6 +92,8 @@ uniform highp sampler2DShadow uShadow; uniform mat4 uLVP; uniform vec4 uShadowP;
 ${SPOT_GLSL}
 ${TERRAIN_GLSL}
 out vec4 o;
+/** 四角 r（x0, y0, x1, y1）の中なら 1。縁は画素の幅でぼかす（遠くでちらつかないように） */
+float bx(vec2 g, vec4 r, vec2 a){ return smoothstep(r.x-a.x,r.x+a.x,g.x)*smoothstep(r.z+a.x,r.z-a.x,g.x)*smoothstep(r.y-a.y,r.y+a.y,g.y)*smoothstep(r.w+a.y,r.w-a.y,g.y); }
 /** 影（1 = 日なた）。uShadowP = 使うか, 影の範囲の中心 x, z, 半径。端はぼかして消す */
 float shadowAt(vec3 p, vec3 n){
   if(uShadowP.x<.5) return 1.;
@@ -115,6 +117,16 @@ void main(){
     n=normalize(mix(n,ns,.78));
     float near=1.-smoothstep(6.,40.,ed);
     base*=.9+.2*vn(x*1.3)+near*(.16*(vn(x*7.)-.5)+.1*(vn(x*23.)-.5));
+  } else {
+    // 建物と木：近くでは壁や屋根に わずかなむら。地面に近いところは少し暗く（接地感）
+    float near=1.-smoothstep(3.,22.,ed);
+    base*=1.+near*.07*(vn(vPos.xz*11.+vPos.y*7.)-.5);
+    base*=mix(.68,1.,smoothstep(0.,.32,vPos.y-max(hAt(vPos.xz),0.)));
+    // 屋根（建物の斜めの面）：瓦の段の筋
+    if(vInfo.y>.5&&vInfo.x<.5&&n.y>.25&&n.y<.97){
+      float t=vPos.y*16.; float a=fwidth(t);
+      base*=1.-.13*smoothstep(.5-a,.5+a,fract(t))*(1.-smoothstep(.3,1.,a));
+    }
   }
   float sh=shadowAt(vPos,n);
   float dif=max(dot(n,uSun),0.)*mix(1.,sh,.72), mdf=max(dot(n,uMoon),0.)*mix(1.,sh,.6);
@@ -127,8 +139,18 @@ void main(){
     vec3 warm=vec3(1.,.74,.38);
     if(e>2.5) c=mix(c,warm*1.7,uNight*.9);
     else {
-      vec2 g=fract(vUv*vec2(6.,6.5));
-      float w=step(.3,g.x)*step(g.x,.7)*step(.28,g.y)*step(g.y,.72)*step(.12,vUv.y);
+      vec2 gg=vUv*vec2(6.,6.5), g=fract(gg), aa=fwidth(gg)*.7;
+      float up=step(.12,vUv.y);
+      float w=bx(g,vec4(.3,.28,.7,.72),aa)*up;
+      // 階の境目の細い帯と、いちばん下の基礎（壁の高さが分かるように）
+      float fb=1.-smoothstep(0.,aa.y+.035,min(g.y,1.-g.y));
+      c*=1.-.1*fb*up*(1.-smoothstep(.2,.6,aa.y));
+      c*=mix(.8,1.,smoothstep(.09,.1,vUv.y));
+      // 窓枠（暗い縁）と、窓の下の窓台（明るい出っ張り）
+      float fr=bx(g,vec4(.255,.235,.745,.765),aa)*up-w;
+      float sl=bx(g,vec4(.23,.17,.77,.235),aa)*up;
+      c=mix(c,c*.55,fr*.85);
+      c=mix(c,c*1.18+vec3(.03),sl);
       float fl=.82+.18*sin(uT*1.4+vInfo.y*2.3+floor(vUv.x*6.)*1.9+floor(vUv.y*6.5));
       // 夜だけ灯る窓は、ところどころ消えている。入ろうとしている窓は、夜なら必ず灯っている
       vec2 cell=floor(vUv*vec2(6.,6.5));
@@ -139,6 +161,10 @@ void main(){
       // 灯っていない窓はガラスの色（昼の家にも窓が見えるように）
       c=mix(c,c*vec3(.5,.56,.66),w*(1.-on));
       c=mix(c,warm*mix(1.15,1.45,uNight)*fl,w*on*(e<1.5?mix(.75,1.,uNight):1.));
+      // 窓の十字の桟
+      vec2 m=abs(g-.5); vec2 ma=aa*1.2+.012;
+      float mu=max(1.-smoothstep(.014,ma.x+.014,m.x),1.-smoothstep(.014,ma.y+.014,m.y))*w*(1.-smoothstep(.15,.4,max(aa.x,aa.y)));
+      c=mix(c,c*.45,mu*.8);
     }
   }
   if(abs(vInfo.y-uFocus)<.5) c+=vec3(.12,.09,.05)*(1.-.5*uNight);
@@ -268,12 +294,15 @@ export class Island {
   // 状態
   private selected: Placed | null = null;
   private focus: Placed | null = null;
-  /** 入ろうとして近づいている建物 */
-  private entering: Placed | null = null;
   /** いま中にいる建物 */
   private inside: Placed | null = null;
-  /** 近づいている建物（画面がこの建物の色で満ちていく） */
-  private approach: Placed | null = null;
+  /**
+   * 建物に入る・出るときのカメラの道のり。u = 0 が地図の視点（back）、u = 1 が入口の窓の正面。
+   * 入るときは u を 0 → 1、出るときは同じ道を 1 → 0 へたどる。中にいる間も残しておく（出るときに戻る所を覚えておく）
+   */
+  private cine: { p: Placed; back: number[]; u: number; u0: number; u1: number; t0: number; dur: number } | null = null;
+  /** いま描いている視点の距離（地図の d とは別。入る途中は窓までの距離） */
+  private vd = 100;
   private veil = 0;
   private cx = 0; private cz = 0;
   private outZoom = 1;
@@ -312,7 +341,7 @@ export class Island {
     const gl = this.gl;
     for (const g of Object.values(this.geo)) if (g) { gl.deleteVertexArray(g.vao); g.bufs.forEach((b) => gl.deleteBuffer(b)); }
     if (this.inside) this.closeRoom();
-    this.inside = this.entering = this.approach = null;
+    this.inside = null; this.cine = null;
     this.seed = seed;
     const t = this.terrain = makeTerrain(seed);
     const spots = placeAll(t, this.items.map((i) => ({ tier: i.tier, coast: i.coast })), seed);
@@ -406,42 +435,52 @@ export class Island {
   }
 
   // ---------- カメラ ----------
-  private zoomT() { return Math.min(1, Math.max(0, (Math.log(this.d) - Math.log(this.dMin)) / (Math.log(this.dMax) - Math.log(this.dMin)))); }
+  private zoomT(d = this.d) { return Math.min(1, Math.max(0, (Math.log(d) - Math.log(this.dMin)) / (Math.log(this.dMax) - Math.log(this.dMin)))); }
   /** 遠くは真上から（地図）、近づくほど斜めから（街並み） */
-  private pitch() { return 0.72 + 0.8 * sstep(0.15, 0.85, this.zoomT()); }
-  /** 近づいている建物への寄り具合（0 = まだ遠い、1 = 窓が画面いっぱい）。距離の比で決める */
-  private nearW(p: Placed) { return sstep(Math.log(ENTER[p.t] * 1.15), Math.log(p.inD), Math.log(this.d)); }
+  private pitch(d = this.d) { return 0.72 + 0.8 * sstep(0.15, 0.85, this.zoomT(d)); }
+  /** 地図の視点：見る所・見る所からカメラへの向き・距離 */
+  private mapCam(tx: number, tz: number, d: number) {
+    const p = this.pitch(d);
+    const gy = Math.max(0, heightAt(this.terrain, tx, tz));
+    return { look: [tx, gy * sstep(40, 12, d), tz], dir: [0, Math.sin(p), Math.cos(p)], dist: d };
+  }
+  /**
+   * 入る道のりの途中（u = 0〜1）の視点。1本の道として、
+   * 距離は対数で一様に縮め（地図アプリのズームと同じ感覚）、向きは前半で窓の正面へ回り込み、見る所は早めに窓へ移す
+   */
+  private cineCam(p: Placed, back: number[], u: number) {
+    const A = this.mapCam(back[0], back[1], back[2]);
+    const w = p.win;
+    const bd = [w.nx, 0.05, w.nz];
+    const tu = sstep(0, 0.8, u), lu = sstep(0, 0.6, u);
+    const dir = A.dir.map((v, i) => mix1(v, bd[i], tu));
+    const dl = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+    return {
+      look: [mix1(A.look[0], w.x, lu), mix1(A.look[1], w.y, lu), mix1(A.look[2], w.z, lu)],
+      dir: dir.map((v) => v / dl),
+      dist: Math.exp(mix1(Math.log(A.dist), Math.log(p.inD), u)),
+    };
+  }
+  /** 入る（出る）のにかける時間：遠くからほど長く。ただし長くなりすぎないように */
+  private cineDur(p: Placed, d: number) { return Math.min(2100, Math.max(700, 420 + 210 * Math.log(d / p.inD))); }
   private update() {
-    let p = this.pitch();
-    const gy = Math.max(0, heightAt(this.terrain, this.tx, this.tz));
-    this.ty = gy * sstep(40, 12, this.d);
-    this.cx = this.tx; this.cz = this.tz;
-    // 建物に近づくほど、見る所を入口の窓へ寄せ、窓の正面へ回り込んで水平に見る（窓の灯りが画面を埋めていく）
-    const ap = this.approach;
-    const w = ap ? this.nearW(ap) : 0;
-    let yaw = 0;
-    if (ap && w > 0) {
-      const wn = ap.win;
-      // 窓を早めに画面の真ん中へ持ってくる
-      const wc = sstep(0, 0.55, w);
-      this.cx += (wn.x - this.cx) * wc; this.cz += (wn.z - this.cz) * wc;
-      this.ty += (wn.y - this.ty) * wc;
-      p += (0.04 - p) * sstep(0, 0.75, w);
-      yaw = Math.atan2(wn.nx, wn.nz) * sstep(0, 0.6, w);
-    }
-    this.veil = this.inside ? 1 : ap ? sstep(Math.log(ap.inD * 3.2), Math.log(ap.inD * 1.03), Math.log(this.d)) : 0;
-    const hz = this.d * Math.cos(p);
-    this.eye = [this.cx + hz * Math.sin(yaw), this.ty + this.d * Math.sin(p), this.cz + hz * Math.cos(yaw)];
-    const proj = persp(FOV, this.W / this.H, Math.max(0.02, this.d * 0.03), this.d * 8 + 200, 0);
-    this.vp = mul(proj, lookAt(this.eye, [this.cx, this.ty, this.cz]));
+    const c = this.cine;
+    const v = c ? this.cineCam(c.p, c.back, c.u) : this.mapCam(this.tx, this.tz, this.d);
+    const [lx, ly, lz] = v.look;
+    this.cx = lx; this.cz = lz; this.ty = ly; this.vd = v.dist;
+    const eye = v.look.map((q, i) => q + v.dir[i] * v.dist);
+    // 回り込む途中で、地面にもぐらないように
+    if (c) eye[1] = Math.max(eye[1], heightAt(this.terrain, eye[0], eye[2]) + 0.12);
+    this.eye = eye;
+    this.veil = this.inside ? 1 : c ? sstep(Math.log(c.p.inD * 3.2), Math.log(c.p.inD * 1.03), Math.log(v.dist)) : 0;
+    const proj = persp(FOV, this.W / this.H, Math.max(0.02, v.dist * 0.03), v.dist * 8 + 200, 0);
+    this.vp = mul(proj, lookAt(this.eye, v.look));
     this.ivp = inv(this.vp);
   }
   private clampT() {
     const m = R * 0.9;
     this.tx = Math.min(m, Math.max(-m, this.tx)); this.tz = Math.min(m, Math.max(-m, this.tz));
-    // 建物に入るときだけ、ふだんより近くまで寄る
-    const ap = this.approach;
-    this.d = Math.min(this.dMax, Math.max(ap ? ap.inD : this.dMin, this.d));
+    this.d = Math.min(this.dMax, Math.max(this.dMin, this.d));
   }
   /** 画面上の点 → 地面（見ている所の高さの面）の点 */
   private ground(sx: number, sy: number) {
@@ -460,23 +499,32 @@ export class Island {
     return [((c[0] / c[3]) * 0.5 + 0.5) * this.W, (1 - ((c[1] / c[3]) * 0.5 + 0.5)) * this.H];
   }
 
-  /** 入ろうとしている間・中にいる間は、地図を動かさない */
-  private get busy() { return !!(this.entering || this.inside || this.leaving); }
-  /** 建物から出て、引いていく途中 */
-  private get leaving() { return !!(this.approach && this.fly && !this.entering && !this.inside); }
-  /** 近づくのをやめる（見えている位置のまま、ふつうの地図に戻す） */
-  private dropApproach() {
-    if (!this.approach) return;
-    this.update();
-    this.tx = this.cx; this.tz = this.cz;
-    this.approach = null;
+  /** 入る途中・中にいる間・出る途中は、地図を動かさない */
+  private get busy() { return !!this.cine; }
+  /** 入る途中なら、同じ道を引き返す（縮める操作・触ったとき） */
+  private turnBack() {
+    const c = this.cine;
+    if (!c || this.inside || c.u1 !== 1) return;
+    this.selected = null;
+    this.noEnter = performance.now() + 900;
+    c.u0 = c.u; c.u1 = 0; c.t0 = performance.now();
+    c.dur = Math.max(350, this.cineDur(c.p, c.back[2]) * 0.8 * c.u);
+    this.touch();
+  }
+  /** 入る・出るを、動かさずにすぐ終える（全体へ戻るときなど） */
+  private dropCine() {
+    const c = this.cine;
+    if (!c) return;
+    const was = !!this.inside;
+    if (was) this.closeRoom(true);
+    this.inside = null; this.cine = null;
+    this.tx = c.back[0]; this.tz = c.back[1]; this.d = c.back[2];
     this.clampT();
+    if (was) this.ui.onExit?.(false);
   }
 
   pan(x0: number, y0: number, x1: number, y1: number) {
     if (this.busy) return;
-    // 近づいている途中でも、まだ浅ければ（屋根の色が出る前）ふつうに動かせる
-    if (this.approach) { if (this.veil > 0.02) return; this.dropApproach(); }
     const a = this.ground(x0, y0), b = this.ground(x1, y1);
     if (!a || !b) return;
     this.tx += a[0] - b[0]; this.tz += a[1] - b[1];
@@ -490,26 +538,11 @@ export class Island {
       if (this.outZoom > 1.6) this.exit();
       return;
     }
-    // 自動で入っている途中：縮める操作で取りやめる（それ以外の操作は待つ）
-    if (this.entering) {
-      if (k <= 1.02) return;
-      this.entering = null; this.fly = null; this.selected = null;
-    }
-    if (this.leaving) return;
+    // 入る途中：縮める操作で引き返す（それ以外の操作は待つ）。出る途中は待つ
+    if (this.cine) { if (k > 1.02) this.turnBack(); return; }
     // 外に出た直後から続いているスクロール・ピンチの間は、入らない時間を延ばす
     const now = performance.now();
     if (now < this.noEnter) this.noEnter = Math.max(this.noEnter, now + 400);
-    // 近づいている建物があるとき：拡大・縮小の量そのままに、屋根の色が満ちたり引いたりする
-    const ap = this.approach;
-    if (ap) {
-      // 窓は小さいので、ふつうの速さだと入るまでが長い。窓へ向かう間は速く寄り、色が満ちはじめたら少しゆるめる
-      this.d *= Math.pow(k, this.veil > 0 ? 1.4 : 2.4); this.autoOff = false; this.clampT(); this.touch();
-      // ある程度まで寄ったら、そこから先は自動で窓へ寄って入る（縮めれば取りやめられる）
-      if (k < 1 && this.nearW(ap) > 0.3 && now > this.noEnter) { this.enter(this.placed.indexOf(ap), 1300); return; }
-      if (k < 1 && this.d <= ap.inD * 1.03) this.openRoom(ap);
-      else if (this.d > ENTER[ap.t] * 1.15) this.dropApproach();
-      return;
-    }
     const a = this.ground(sx, sy);
     this.d *= k; this.autoOff = false; this.clampT(); this.update();
     const b = this.ground(sx, sy);
@@ -531,7 +564,8 @@ export class Island {
         }
       });
       const p = this.placed[best];
-      if (p && (this.d < ENTER[p.t] || atMin) && now > this.noEnter) { this.approach = p; this.setVeilColor(p); this.setFocus(p); this.touch(); }
+      // そこから先は自動で、1本の道のりで窓へ寄って入る（縮めれば引き返せる）
+      if (p && (this.d < ENTER[p.t] || atMin) && now > this.noEnter) this.enter(best);
     }
   }
   zoomBy(k: number) { this.fly = null; this.zoomAt(this.W / 2, this.H / 2, k); }
@@ -544,9 +578,7 @@ export class Island {
   }
   /** 全体が見える位置へ */
   home(animate = !isMotionOff(), intro = false) {
-    if (this.inside) this.exit();
-    this.dropApproach();
-    this.entering = null;
+    this.dropCine();
     this.selected = null;
     const [x, z] = [this.landC[0] * 0.3, this.landC[1] * 0.3];
     if (intro && animate) { this.tx = x; this.tz = z; this.d = this.dMax; this.fly = { t0: performance.now(), dur: 2000, from: [x, z, this.dMax], to: [x, z, this.dMax * 0.88] }; this.touch(); }
@@ -558,7 +590,7 @@ export class Island {
   get isInside() { return !!this.inside; }
   /** ある種類の場所が全部入るように寄る（例：代表作） */
   fitTier(tier: Tier) {
-    if (this.inside) this.exit();
+    this.dropCine();
     const ps = this.placed.filter((p) => p.item.tier === tier);
     if (!ps.length) return;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -566,47 +598,60 @@ export class Island {
     const span = Math.max(x1 - x0, (z1 - z0) * (this.W / this.H), 10) + 14;
     const d = span / (2 * Math.tan(FOV / 2) * Math.min(1, this.W / this.H));
     this.selected = null;
-    this.entering = null;
-    this.dropApproach();
     this.flyTo((x0 + x1) / 2, (z0 + z1) / 2, Math.min(SHOW[TIER_NO[tier]] * 0.6, Math.max(NEAR[TIER_NO[tier]], d)));
   }
   index(key: string) { return this.items.findIndex((i) => i.key === key); }
 
-  /** その建物へ近づいて、中に入る（タップ・一覧・メニューから）。ズームで入るときと同じ見え方で、自動で寄る */
-  enter(k: number, dur = 1800) {
+  /** その建物へ近づいて、中に入る（タップ・一覧・メニュー・ズームから）。今の視点から窓の正面まで、1本の道のりで寄る */
+  enter(k: number) {
     const p = this.placed[k];
-    if (!p || this.inside === p || this.entering === p) return;
-    if (this.inside) { this.closeRoom(true); this.inside = null; }
-    if (this.approach !== p) this.dropApproach();
+    if (!p) return;
+    const c = this.cine;
+    if (c && c.p === p && c.u1 === 1) return;
     this.selected = p;
-    this.entering = p;
-    this.approach = p;
-    this.setVeilColor(p);
     this.autoOff = false;
     this.setFocus(p);
-    if (isMotionOff()) { this.flyTo(p.spot.x, p.spot.z, p.inD, false); this.openRoom(p); return; }
-    this.flyTo(p.spot.x, p.spot.z, p.inD, true, dur);
+    this.setVeilColor(p);
+    // 別の建物の中にいるとき：外へ出ずに、中身だけ入れ替える
+    if (this.inside && c) { this.closeRoom(true); this.inside = null; this.cine = { ...c, p, u: 1, u0: 1, u1: 1 }; this.openRoom(p); return; }
+    if (c) this.dropCine();
+    this.fly = null;
+    const back = [this.tx, this.tz, this.d];
+    this.cine = { p, back, u: 0, u0: 0, u1: 1, t0: performance.now(), dur: this.cineDur(p, back[2]) };
+    if (isMotionOff()) { this.cine.u = 1; this.openRoom(p); return; }
+    this.touch();
   }
   /** 前と同じ名前で呼べるように */
   select(k: number) { this.enter(k); }
-  /** 建物から出る：中身が消え、建物の色から地図へ引いていく（入るときの逆） */
+  /** 建物から出る：中身が消え、入ってきた道を逆にたどって地図へ引いていく */
   exit(byHistory = false) {
-    const p = this.inside ?? this.entering ?? this.approach;
-    if (!p) return;
-    const was = !!this.inside;
-    this.inside = this.entering = null;
-    this.approach = p;
+    const c = this.cine;
+    if (!c || c.u1 === 0) return;
+    if (!this.inside) { this.turnBack(); return; }
+    this.inside = null;
     this.selected = null;
     this.autoOff = true;
-    if (was) this.closeRoom();
+    this.closeRoom();
     this.noEnter = performance.now() + 1200;
-    this.tx = p.spot.x; this.tz = p.spot.z;
-    this.flyTo(p.spot.x, p.spot.z, NEAR[p.t] * 1.3, !isMotionOff(), 1300);
-    if (!this.fly) this.approach = null;
+    // ズームで入ったときは入口のすぐ近くから入っているので、出たら少し引いた所まで戻る（続けて また入ってしまわないように）
+    c.back[2] = Math.max(c.back[2], NEAR[c.p.t] * 1.3);
+    c.u0 = 1; c.u1 = 0; c.t0 = performance.now();
+    c.dur = this.cineDur(c.p, c.back[2]) * 1.1;
+    if (isMotionOff()) this.endCine();
+    this.touch();
     this.ui.stage.focus({ preventScroll: true });
-    if (was) this.ui.onExit?.(byHistory);
+    this.ui.onExit?.(byHistory);
   }
-  deselect() { if (this.inside || this.entering) { this.exit(); return; } this.dropApproach(); this.autoOff = true; this.selected = null; this.setFocus(null); this.touch(); }
+  /** 出きったら、ふつうの地図へ（道のりの始まりは地図の視点そのものなので、見た目は変わらない） */
+  private endCine() {
+    const c = this.cine;
+    if (!c) return;
+    this.cine = null;
+    this.tx = c.back[0]; this.tz = c.back[1]; this.d = c.back[2];
+    this.clampT();
+    this.touch();
+  }
+  deselect() { if (this.cine) { this.exit(); return; } this.autoOff = true; this.selected = null; this.setFocus(null); this.touch(); }
   /** 画面上の点に一番近い場所に入る（まだ見えていない場所は選ばない） */
   pick(sx: number, sy: number) {
     let best = -1, bd = 34;
@@ -640,10 +685,13 @@ export class Island {
   private px = new Uint8Array(4);
   /** 窓が画面の真ん中に来ていて、まだ色が満ちはじめる前なら、その色を読んでおく */
   private sampleVeil() {
-    const ap = this.approach;
-    if (!ap || this.inside || this.veil > 0.12 || this.nearW(ap) < 0.6) return;
+    const c = this.cine;
+    if (!c || this.inside || c.u1 !== 1 || this.veil > 0.12 || this.vd > c.p.inD * 4.5) return;
+    const ap = c.p;
     const gl = this.gl;
-    gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.px);
+    // 窓の十字の桟を避けて、ガラスの4分の1の所を読む
+    const o = Math.round(gl.drawingBufferHeight * 0.045);
+    gl.readPixels((gl.drawingBufferWidth >> 1) + o, (gl.drawingBufferHeight >> 1) + o, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.px);
     this.setVeilColor(ap, [this.px[0] / 255, this.px[1] / 255, this.px[2] / 255]);
   }
   /** 画面を満たす色の濃さを、いまの距離に合わせる */
@@ -654,8 +702,8 @@ export class Island {
       r.style.opacity = this.inside ? '1' : v.toFixed(3);
     } else if (!r.hidden && !r.classList.contains('is-open')) { r.hidden = true; r.style.opacity = '0'; }
     // 窓の前へ回り込むころには、名前の札を消しておく（奥の建物の札が壁に重ならないように）
-    const w = this.approach ? this.nearW(this.approach) : 0;
-    this.ui.labels.style.opacity = (1 - Math.max(sstep(0.25, 0.5, w), Math.min(1, v * 1.6))).toFixed(3);
+    const u = this.cine ? this.cine.u : 0;
+    this.ui.labels.style.opacity = (1 - Math.max(sstep(0.08, 0.3, u), Math.min(1, v * 1.6))).toFixed(3);
   }
   private openRoom(p: Placed) {
     const r = this.room;
@@ -672,11 +720,7 @@ export class Island {
     r.push = 0;
     r.armed = false;
     this.outZoom = 1;
-    this.fly = null;
-    this.entering = null;
-    this.approach = p;
     this.inside = p;
-    this.d = p.inD;
     r.el.classList.add('is-open');
     this.ui.stage.classList.add('is-inside');
     r.out.focus({ preventScroll: true });
@@ -719,7 +763,14 @@ export class Island {
   private tick(now: number) {
     this.raf = 0;
     if (!this.visible || document.hidden || this.paused) return;
-    if (this.fly) {
+    const c = this.cine;
+    if (c && c.u !== c.u1) {
+      const k = Math.min(1, (now - c.t0) / c.dur);
+      // ゆっくり動きだし、ゆっくり止まる（途中で速さが急に変わらない）
+      c.u = c.u0 + (c.u1 - c.u0) * (0.5 - 0.5 * Math.cos(Math.PI * k));
+      this.dirty = true;
+      if (k >= 1) { c.u = c.u1; if (c.u1 === 1) this.openRoom(c.p); else this.endCine(); }
+    } else if (this.fly) {
       const k = Math.min(1, (now - this.fly.t0) / this.fly.dur);
       const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       const [a, b] = [this.fly.from, this.fly.to];
@@ -731,10 +782,7 @@ export class Island {
       this.clampT();
       if (k >= 1) this.fly = null;
       this.dirty = true;
-      // 寄りきったら中へ。引ききったら、ふつうの地図へ
-      if (!this.fly && this.entering) this.openRoom(this.entering);
-      else if (!this.fly && this.approach && !this.inside) this.dropApproach();
-    } else if (this.entering) this.openRoom(this.entering);
+    }
     const anim = !isMotionOff();
     const idle = now - this.lastInput > 2000;
     // 中にいる間は地図が見えないので、描き直さない
@@ -745,7 +793,7 @@ export class Island {
       frame(now, performance.now() - s);
       this.dirty = false;
     }
-    if ((anim && !this.inside) || this.fly) this.kick();
+    if ((anim && !this.inside) || this.fly || (this.cine && this.cine.u !== this.cine.u1)) this.kick();
   }
 
   private draw(now: number) {
@@ -753,14 +801,14 @@ export class Island {
     const sky = this.sky;
     this.update();
     this.applyVeil();
-    for (let i = 0; i < 5; i++) this.grow[i] = sstep(SHOW[i], SHOW[i] * 0.62, this.d);
+    for (let i = 0; i < 5; i++) this.grow[i] = sstep(SHOW[i], SHOW[i] * 0.62, this.vd);
     this.layout();
     const t = isMotionOff() ? 0 : (now - this.t0) / 1000;
-    const fogR = [this.d * 1.4, this.d * 4.5 + 30];
+    const fogR = [this.vd * 1.4, this.vd * 4.5 + 30];
     const F = sky.fog;
     // 影：太陽（夜は月）から見て、いま見ている辺りを箱で囲んで深さを描く
     const sh = this.sh;
-    const shR = Math.min(R * 1.25, Math.max(2.5, this.d * 1.35));
+    const shR = Math.min(R * 1.25, Math.max(2.5, this.vd * 1.35));
     if (sh) {
       const L = sky.night > 0.5 ? [0.36, 0.78, -0.5] : sky.dir;
       const ll = Math.hypot(L[0], L[1], L[2]);
@@ -825,7 +873,7 @@ export class Island {
     gl.uniform3f(this.lit.u('uMoon'), 0.36, 0.78, -0.5);
     gl.uniform3fv(this.lit.u('uMoonC'), sky.moon);
     gl.uniform1f(this.lit.u('uFocus'), this.focus ? this.focus.id : -1);
-    const ap = this.approach;
+    const ap = this.cine?.p;
     gl.uniform3f(this.lit.u('uEntry'), ap ? ap.id : -1, ap ? ap.win.cell[0] : -1, ap ? ap.win.cell[1] : -1);
     gl.uniform1fv(this.lit.u('uGrow'), this.grow);
     for (const [g, sm] of [[this.geo.terrain, 1], [this.geo.props, 0]] as const) {
@@ -850,7 +898,7 @@ export class Island {
 
   /** 名前の札を建物の上に合わせ、見えている建物だけに出す */
   private layout() {
-    const z = this.d;
+    const z = this.vd;
     this.ui.stage.dataset.zoom = z > SHOW[0] * 0.8 ? '0' : z > SHOW[2] * 0.8 ? '1' : '2';
     const c = [this.W / 2, this.H / 2];
     const md = Math.min(this.W, this.H);
@@ -908,9 +956,9 @@ export class Island {
       const p = rel(e);
       pts.set(e.pointerId, p);
       if (pts.size === 1) start = { ...p, t: performance.now(), moved: 0 };
-      // 入ろうとしている途中で触ったら、入るのをやめる
-      if (this.entering) { this.entering = null; this.selected = null; }
-      if (!this.leaving) this.fly = null;
+      // 入ろうとしている途中で触ったら、同じ道を引き返す
+      this.turnBack();
+      this.fly = null;
       this.ui.stage.classList.add('is-drag');
     });
     cv.addEventListener('pointermove', (e) => {
@@ -966,7 +1014,7 @@ export class Island {
       e.preventDefault();
       const p = rel(e);
       const k = Math.exp(e.deltaY * (e.ctrlKey ? 0.012 : 0.0018) * (e.deltaMode === 1 ? 16 : 1));
-      this.fly = this.entering || this.leaving ? this.fly : null;
+      this.fly = null;
       this.zoomAt(p.x, p.y, k);
     }, { passive: false });
     // スクロールしていちばん上に来た時刻（慣性のスクロールで、うっかり外に出ないように少し待つ）
