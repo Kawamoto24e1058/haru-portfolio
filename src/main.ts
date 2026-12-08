@@ -131,10 +131,21 @@ function featuredCard(st: Story, t: Track, next: Story) {
     box.append(tech);
   }
   const foot = h('div', 'il-x-foot');
-  const page = h('a', 'il-x-page', 'この作品を1ページで開く（共有用）');
-  page.href = `/work/${st.slug}/`;
+  // 共有用のURL（文章だけの軽いページ）をコピーする。地図の中からは移動しない
+  const page = h('button', 'il-x-page', '共有用URLをコピー');
+  page.type = 'button';
+  const live = h('span', 'vh');
+  live.setAttribute('aria-live', 'polite');
+  page.addEventListener('click', async () => {
+    const url = new URL(`/work/${st.slug}/`, location.origin).href;
+    let ok = false;
+    try { await navigator.clipboard.writeText(url); ok = true; } catch { /* 使えない環境では、URLを見せる */ }
+    page.textContent = ok ? 'コピーしました' : url;
+    live.textContent = ok ? '共有用URLをコピーしました' : '';
+    setTimeout(() => { page.textContent = '共有用URLをコピー'; }, 2400);
+  });
   const nt = tracks.find((x) => x.slug === next.slug)!;
-  foot.append(nextBtn(next.slug, `次の代表作 CASE ${next.no}`, nt.title), page);
+  foot.append(nextBtn(next.slug, `次の代表作 CASE ${next.no}`, nt.title), page, live);
   box.append(foot);
   return box;
 }

@@ -202,7 +202,8 @@ html.has-map .il-lead { margin-top: 8px; font-size: 13px; }
 .il-x-next .muted { font-size: 12px; }
 .il-x-next b { font-size: 17px; }
 .il-x-next:hover, .il-x-next:focus-visible { background: rgba(244, 243, 238, .08); }
-.il-x-page { font-size: 13px; color: var(--sub); }
+.il-x-page { min-height: 40px; padding: 0 14px; border: 1px solid var(--line); background: transparent; color: var(--sub); font-size: 13px; cursor: pointer; word-break: break-all; }
+.il-x-page:hover, .il-x-page:focus-visible { color: var(--ink); border-color: rgba(244, 243, 238, .4); }
 .il-c-k { font-size: 11px; letter-spacing: .12em; color: var(--sub); padding-right: 28px; }
 .il-c-q { margin-top: 6px; font-size: 13px; }
 .il-c-t { margin-top: 6px; font-size: 20px; line-height: 1.4; }
