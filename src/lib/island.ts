@@ -613,7 +613,8 @@ export class Island {
     this.setFocus(p);
     this.setVeilColor(p);
     // 別の建物の中にいるとき：外へ出ずに、中身だけ入れ替える
-    if (this.inside && c) { this.closeRoom(true); this.inside = null; this.cine = { ...c, p, u: 1, u0: 1, u1: 1 }; this.openRoom(p); return; }
+    // 出たときは、その建物の近くの地図へ戻る
+    if (this.inside && c) { this.closeRoom(true); this.inside = null; this.cine = { ...c, p, back: [p.spot.x, p.spot.z, NEAR[p.t] * 1.3], u: 1, u0: 1, u1: 1 }; this.openRoom(p); return; }
     if (c) this.dropCine();
     this.fly = null;
     const back = [this.tx, this.tz, this.d];
@@ -676,11 +677,12 @@ export class Island {
   private setVeilColor(p: Placed, seen?: number[]) {
     const light = seen ?? WIN_DAY.map((c, i) => mix1(c, WIN_NIGHT[i], this.sky.night));
     const room = light.map((c, i) => mix1(c, p.col[i], 0.6));
-    const lum = 0.2126 * room[0] + 0.7152 * room[1] + 0.0722 * room[2];
-    const f = Math.min(1, 0.3 / Math.max(lum, 1e-3));
+    const lum = Math.max(0.2126 * room[0] + 0.7152 * room[1] + 0.0722 * room[2], 1e-3);
+    // 中は文字が読めるよう暗く（建物の色味は残す）。上のほうだけ少し明るく、入ってきた窓の名残にする
     const css = (c: number[]) => `rgb(${c.map((v) => Math.round(Math.min(1, v) * 255)).join(' ')})`;
     this.room.el.style.setProperty('--veil-c', css(light));
-    this.room.el.style.setProperty('--room-c', css(room.map((v) => v * f)));
+    this.room.el.style.setProperty('--room-c', css(room.map((v) => v * Math.min(1, 0.045 / lum))));
+    this.room.el.style.setProperty('--room-hi', css(room.map((v) => v * Math.min(1, 0.11 / lum))));
   }
   private px = new Uint8Array(4);
   /** 窓が画面の真ん中に来ていて、まだ色が満ちはじめる前なら、その色を読んでおく */
@@ -1024,6 +1026,11 @@ export class Island {
       else if (room.endSince === Infinity) room.endSince = performance.now() + 350;
     }, { passive: true });
     room.out.addEventListener('click', () => this.exit());
+    // 中の「次の作品へ」：外に出ずに、隣の建物の中へ
+    room.body.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-enter]');
+      if (b?.dataset.enter) this.enter(this.index(b.dataset.enter));
+    });
     // 中でピンチを閉じると外に出る
     let pin = 0;
     const tdist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);

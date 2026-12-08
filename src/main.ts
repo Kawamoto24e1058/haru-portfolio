@@ -5,7 +5,7 @@ import { FOV, type Item, Island } from './lib/island';
 import { islandImage } from './lib/island-gen';
 import { playGlobe } from './lib/globe';
 import { skyAt } from './lib/sky';
-import { process, stories, tracks } from './content/data';
+import { type Shot, type Story, type Track, process, stories, tracks } from './content/data';
 import { isMotionOff, onMotion, setMotionOff } from './lib/motion';
 import { initialQuality, onQuality } from './lib/perf';
 
@@ -44,6 +44,117 @@ function sectionCard(id: string) {
   return box;
 }
 
+const STEP_NAMES: Record<string, [string, string]> = { plan: ['01', 'きっかけと判断'], ux: ['02', '画面と体験'], tech: ['03', '仕組み'], ops: ['04', '結果'] };
+const img = (s: Shot, eager = false) => {
+  const e = h('img'); e.src = s.src; e.alt = s.alt; e.width = s.w; e.height = s.h; e.decoding = 'async';
+  if (!eager) e.loading = 'lazy';
+  return e;
+};
+/** 主なリンク（ボタン）と、その他のリンク（枠だけのボタン） */
+function linkRow(links: Track['links']) {
+  const row = h('p', 'il-x-cta');
+  const main = links.find((l) => !l.label.startsWith('GitHub') && l.href !== 'PREPARING');
+  for (const l of links) {
+    if (l.href === 'PREPARING') { row.append(h('span', 'muted', `${l.label}は準備中`)); continue; }
+    const a = extLink(l.href, l.label);
+    a.className = l === main ? 'btn' : 'btn btn-ghost';
+    row.append(a);
+    if (l === main && l.note) row.append(h('span', 'muted il-x-note', l.note));
+  }
+  return row;
+}
+/** 次の建物へ（外に出ずに、中身だけ入れ替わる） */
+function nextBtn(key: string, k: string, title: string) {
+  const b = h('button', 'il-x-next');
+  b.type = 'button'; b.dataset.enter = key;
+  b.append(h('span', 'muted', k), h('b', '', `${title} →`));
+  return b;
+}
+
+/** 代表作の建物の中：ケーススタディの中身を、この場で読めるようにする */
+function featuredCard(st: Story, t: Track, next: Story) {
+  const box = h('div', 'il-c il-x');
+  // 見出し：きっかけ → 何を作ったか → 事実
+  const head = h('header', 'il-x-head');
+  head.append(h('p', 'il-x-no', `CASE ${st.no}・代表作`), h('h2', 'il-x-t', t.title), h('p', 'il-x-lead', t.lead));
+  const q = h('div', 'il-x-q');
+  q.append(h('p', 'il-x-qk', st.triggerLabel), h('p', 'il-x-qt', st.trigger), h('p', 'il-x-qc', st.context));
+  const dl = h('dl', 'case-meta il-x-meta');
+  const fact = (k: string, v: string, note?: string) => { const d = h('div'); const dd = h('dd', '', v); if (note) dd.append(h('small', '', note)); d.append(h('dt', '', k), dd); dl.append(d); };
+  if (t.made) fact('形になるまで', t.made, t.madeNote);
+  fact('使われ方', t.badges.join('・'));
+  fact('担当', st.role);
+  head.append(q, dl, linkRow(t.links));
+  box.append(head);
+  // 画面と、番号付きの設計メモ
+  const s = t.shots?.[st.pinShot];
+  if (s) {
+    const fig = h('figure', `pinned il-x-shot${s.tall ? ' is-tall' : ''}`);
+    const wrap = h('div', 'pinned-img');
+    wrap.append(img(s, true));
+    st.pins.forEach((p, k) => { const e = h('span', 'pin', String(k + 1)); e.setAttribute('aria-hidden', 'true'); e.style.setProperty('left', `${p.x}%`); e.style.setProperty('top', `${p.y}%`); wrap.append(e); });
+    const cap = h('figcaption');
+    const ol = h('ol', 'pin-list');
+    for (const p of st.pins) ol.append(h('li', '', p.text));
+    cap.append(h('p', 'pinned-h', '画面の設計メモ'), ol);
+    fig.append(wrap, cap);
+    box.append(fig);
+  }
+  // 観点ごとに拾い読みできるように、目次を置く（押すとその段へ）
+  const steps = h('div', 'il-x-steps');
+  const toc = h('nav', 'il-x-toc');
+  toc.setAttribute('aria-label', 'この作品の目次');
+  toc.append(h('span', 'muted', '観点で読む'));
+  for (const sec of t.sections ?? []) {
+    const [no, name] = STEP_NAMES[sec.key];
+    const el = h('section', 'il-x-step');
+    const hd = h('h3', 'il-x-sh', name);
+    hd.append(h('span', 'role', sec.role));
+    const body = h('div');
+    body.append(hd, ...sec.body.map((p) => h('p', '', p)));
+    el.append(h('p', 'il-x-sn', no), body);
+    steps.append(el);
+    const b = h('button', 'il-x-jump', sec.role);
+    b.type = 'button';
+    b.addEventListener('click', () => { el.scrollIntoView({ behavior: isMotionOff() ? 'auto' : 'smooth', block: 'start' }); hd.setAttribute('tabindex', '-1'); hd.focus({ preventScroll: true }); });
+    toc.append(b);
+  }
+  box.append(toc, steps);
+  for (const x of t.shots ?? []) if (x !== s) { const f = h('figure', `il-x-extra${x.tall ? ' is-tall' : ''}`); f.append(img(x)); box.append(f); }
+  if (t.tech.length) {
+    const tech = h('section', 'il-x-step');
+    const ul = h('ul', 'chips');
+    for (const x of t.tech) ul.append(h('li', '', x));
+    const body = h('div');
+    body.append(h('h3', 'il-x-sh', '使った技術'), ul);
+    tech.append(h('p', 'il-x-sn', '05'), body);
+    box.append(tech);
+  }
+  const foot = h('div', 'il-x-foot');
+  const page = h('a', 'il-x-page', 'この作品を1ページで開く（共有用）');
+  page.href = `/work/${st.slug}/`;
+  const nt = tracks.find((x) => x.slug === next.slug)!;
+  foot.append(nextBtn(next.slug, `次の代表作 CASE ${next.no}`, nt.title), page);
+  box.append(foot);
+  return box;
+}
+
+/** ほかの作品の建物の中 */
+function workCard(t: Track, next: Track) {
+  const box = h('div', 'il-c il-x il-x--w');
+  const head = h('header', 'il-x-head');
+  head.append(h('p', 'il-x-no', t.plain ? '依頼案件' : 'ほかの作品'), h('h2', 'il-x-t', t.title), h('p', 'il-x-lead', t.lead));
+  if (t.badges.length) { const ul = h('ul', 'il-c-badges'); for (const b of t.badges) ul.append(h('li', '', b)); head.append(ul); }
+  if (t.note) head.append(h('p', 'il-x-qc', t.note));
+  if (t.tech.length) { const ul = h('ul', 'chips il-x-chips'); for (const x of t.tech) ul.append(h('li', '', x)); head.append(ul); }
+  if (t.links.length) head.append(linkRow(t.links));
+  box.append(head);
+  const foot = h('div', 'il-x-foot');
+  if (next !== t) foot.append(nextBtn(next.slug ?? next.id, 'ほかの作品', next.title));
+  box.append(foot);
+  return box;
+}
+
 function islandItems(): Item[] {
   const items: Item[] = [];
   const styles = ['tower', 'hall', 'stepped'] as const;
@@ -51,18 +162,7 @@ function islandItems(): Item[] {
     const t = tracks.find((x) => x.slug === st.slug)!;
     items.push({
       key: st.slug, tier: 'featured', style: styles[i % 3], title: t.title, sub: t.badges.slice(0, 2).join('・'),
-      card: () => {
-        const box = h('div', 'il-c il-c--f');
-        const shot = t.shots?.[0];
-        if (shot) { const img = h('img'); img.src = shot.src; img.alt = shot.alt; img.width = shot.w; img.height = shot.h; img.decoding = 'async'; box.append(img); }
-        box.append(h('p', 'il-c-k', `代表作 ${st.no}・${st.triggerLabel}`), h('p', 'il-c-q', st.trigger), h('h2', 'il-c-t', t.title), h('p', 'il-c-d', t.lead));
-        const ul = h('ul', 'il-c-badges');
-        for (const b of [...t.badges, ...(t.made ? [`形になるまで ${t.made}`] : [])]) ul.append(h('li', '', b));
-        const a = h('a', 'btn il-c-go', 'ケーススタディを読む');
-        a.href = `/work/${st.slug}/`;
-        box.append(ul, a);
-        return box;
-      },
+      card: () => featuredCard(st, t, stories[(i + 1) % stories.length]),
     });
   });
   // 自己紹介などのページも、作品と同じように地図の中の「場所」にする
@@ -76,20 +176,13 @@ function islandItems(): Item[] {
   // 作品として載せたものは、小さな制作物の側に重ねて出さない
   const shown = new Set<string>();
   for (const t of tracks) for (const l of t.links) { const m = l.href.match(/github\.com\/Kawamoto24e1058\/([^/]+)/); if (m) shown.add(m[1]); }
-  for (const t of tracks.filter((x) => !x.sections)) {
+  const works = tracks.filter((x) => !x.sections);
+  works.forEach((t, wi) => {
     items.push({
       key: t.slug ?? t.id, tier: 'work', style: 'house', title: t.title,
-      card: () => {
-        const box = h('div', 'il-c');
-        box.append(h('p', 'il-c-k', t.plain ? '依頼案件' : 'ほかの作品'), h('h2', 'il-c-t', t.title), h('p', 'il-c-d', t.lead));
-        if (t.note) box.append(h('p', 'il-c-n', t.note));
-        const links = h('p', 'il-c-l');
-        for (const l of t.links) links.append(l.href === 'PREPARING' ? h('span', 'muted', `${l.label}は準備中`) : extLink(l.href, l.label));
-        if (links.childElementCount) box.append(links);
-        return box;
-      },
+      card: () => workCard(t, works[(wi + 1) % works.length]),
     });
-  }
+  });
   for (const d of buildDots()) {
     if (d.name && shown.has(d.name)) continue;
     const label = dotLabel(d);
