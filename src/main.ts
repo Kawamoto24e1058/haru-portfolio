@@ -4,6 +4,7 @@ import { RANGE_DAYS, buildDots, dotDate, dotLabel } from './lib/dots';
 import { FOV, type Item, Island } from './lib/island';
 import { islandImage } from './lib/island-gen';
 import { playGlobe } from './lib/globe';
+import { skyAt } from './lib/sky';
 import { process, stories, tracks } from './content/data';
 import { isMotionOff, onMotion, setMotionOff } from './lib/motion';
 import { initialQuality, onQuality } from './lib/perf';
@@ -118,8 +119,15 @@ function initIsland() {
       stage,
       canvas: stage.querySelector('canvas')!,
       labels: stage.querySelector('.il-labels')!,
-      card: stage.querySelector('.il-card')!,
+      room: stage.querySelector('.il-room')!,
       onSeed: (n) => { if (seedEl) seedEl.textContent = `島 No.${n}`; },
+      // 建物に入ったら履歴を1つ積む（ブラウザの「戻る」で外に出られるように）
+      onEnter: (key) => {
+        const url = `${location.search}#${key}`;
+        if (history.state?.room) history.replaceState({ room: key }, '', url);
+        else history.pushState({ room: key }, '', url);
+      },
+      onExit: (byHistory) => { if (!byHistory && history.state?.room) history.back(); },
     }, items);
   } catch {
     sec.classList.add('is-fallback');
@@ -141,6 +149,26 @@ function initIsland() {
   document.addEventListener('wheel', (e) => { if (e.ctrlKey && !reading()) e.preventDefault(); }, { passive: false });
   document.addEventListener('touchmove', (e) => { if (e.touches.length > 1 && !reading()) e.preventDefault(); }, { passive: false });
 
+  addEventListener('popstate', () => { if (island.isInside) island.exit(true); });
+
+  // 空：見ている人の時刻に合わせる（?time=21:30 で時刻を指定して確かめられる）
+  const skyEl = document.getElementById('il-sky');
+  const tq = /^(\d{1,2}):(\d{2})$/.exec(new URLSearchParams(location.search).get('time') ?? '');
+  const nowFor = () => {
+    const d = new Date();
+    if (tq) d.setHours(Number(tq[1]) % 24, Number(tq[2]) % 60, 0, 0);
+    return d;
+  };
+  const applySky = () => {
+    const s = skyAt(nowFor());
+    island.setSky(s);
+    if (skyEl) skyEl.textContent = s.label;
+    sec.dataset.night = s.night > 0.5 ? '1' : '0';
+    return s;
+  };
+  const sky0 = applySky();
+  if (!tq) setInterval(applySky, 30000);
+
   const q = Number(new URLSearchParams(location.search).get('seed'));
   const fresh = () => 1 + Math.floor(Math.random() * 99999);
   // 始まり：宇宙の地球儀から、この島へ降りてくる（1回の訪問で1回だけ。演出オフでは出さない）
@@ -156,7 +184,7 @@ function initIsland() {
     globe.hidden = false; skip.hidden = false;
     const S = 0.05;
     const finish = playGlobe(globe, {
-      fov: FOV, ...islandImage(island.terrainData), s: S, endAlt: island.handoffAlt(S),
+      fov: FOV, ...islandImage(island.terrainData), s: S, endAlt: island.handoffAlt(S), sky: sky0,
       onHandoff: () => { sec.classList.remove('is-intro'); skip.remove(); island.home(true); },
       onDone: () => globe.remove(),
     });
@@ -180,6 +208,7 @@ function initIsland() {
   // 上のメニュー（代表作・できること…）は、地図のその場所へ飛ぶ
   const go = (key: string) => {
     if (key === 'work') island.fitTier('featured');
+    else if (key === 'hero' || key === '') { if (island.isInside) island.exit(); }
     else if (key === 'more') openRead('more');
     else if (island.index(key) >= 0) island.select(island.index(key));
     else return false;
@@ -227,6 +256,7 @@ function initIsland() {
   addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     if (read.classList.contains('is-open')) closeRead();
+    else if (island.isInside) island.exit();
     else if (!list.hidden) toggleList(false);
   });
 }

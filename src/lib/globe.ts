@@ -8,7 +8,8 @@ void main(){ vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2); gl_Position=vec4(p*2
 
 const FS = (fov: number) => `#version 300 es
 precision highp float;
-uniform vec2 uRes; uniform float uD, uSpin, uLat, uS, uT, uCloud, uMark;
+uniform vec2 uRes; uniform float uD, uSpin, uLat, uS, uT, uCloud;
+uniform vec3 uL, uSunC, uAmb;
 uniform sampler2D uIsl;
 out vec4 o;
 float h3(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
@@ -27,7 +28,7 @@ void main(){
   float b=dot(ro,rd), c=dot(ro,ro)-1., disc=b*b-c;
   float dm=length(ro+rd*max(-b,0.));
   // 大気の縁の光
-  if(-b>0.) col+=vec3(.25,.5,1.)*exp(-max(dm-1.,0.)*16.)*.9;
+  if(-b>0.) col+=vec3(.25,.5,1.)*exp(-max(dm-1.,0.)*16.)*.9*(.35+.65*smoothstep(-.3,.3,dot(normalize(ro+rd*max(-b,0.)),uL)));
   if(disc>0.){
     vec3 n=normalize(ro+rd*(-b-sqrt(disc)));
     vec3 q=rotY(rotX(n,-uLat),uSpin);
@@ -42,16 +43,15 @@ void main(){
     // 島：これから見せる地図と同じ絵
     vec2 l=vec2(dot(q,E),dot(q,N))/uS;
     if(abs(l.x)<1.&&abs(l.y)<1.&&dot(q,T)>0.){ vec4 t=texture(uIsl,vec2(l.x+1.,1.-l.y)*.5); s=mix(s,t.rgb,t.a); }
-    float dif=max(dot(n,normalize(vec3(-.45,.5,.75))),0.);
-    vec3 lit=s*(.16+.95*dif);
+    // 光：見ている人の時刻の太陽（島の上の空と同じ向き）。夜の側には街の灯りを少し
+    float ld=dot(n,uL), dif=max(ld,0.), day=smoothstep(-.12,.1,ld);
+    vec3 lit=s*(uAmb*.45+vec3(.1,.12,.2)*(1.-day)+uSunC*dif*.95);
+    vec3 cq=q*160.; float city=step(.0,land)*step(.86,h3(floor(cq)))*(1.-smoothstep(.12,.3,length(fract(cq)-.5)))*smoothstep(.45,.6,fbm(q*9.))*(1.-day);
+    lit+=vec3(1.,.72,.38)*city*.7;
     // 雲
     float cl=smoothstep(.55,.75,fbm(q*4.+vec3(uT*.015,0.,0.)))*uCloud;
-    lit=mix(lit,vec3(.95)*(.25+.8*dif),cl*.85);
-    // 島の印（波紋）
-    float ph=fract(uT*.55);
-    float mk=(exp(-pow((ang-ph*uS*3.)/(uS*.18),2.))*(1.-ph)*.8+exp(-pow(ang/(uS*.5),2.))*.5)*uMark;
-    lit+=vec3(1.,.86,.64)*mk*.55;
-    lit+=vec3(.25,.5,1.)*pow(1.-max(dot(n,-rd),0.),3.)*.7;
+    lit=mix(lit,vec3(.95)*(uAmb*.3+uSunC*dif*.8),cl*.85);
+    lit+=vec3(.25,.5,1.)*pow(1.-max(dot(n,-rd),0.),3.)*(.2+.5*day);
     col=lit;
   }
   o=vec4(col,1.);
@@ -65,6 +65,8 @@ export interface GlobeOpts {
   s: number;
   /** 降りきったときの高さ（地球の半径を 1 として） */
   endAlt: number;
+  /** 見ている人の時刻の空（島の地図と同じ光にする） */
+  sky: { sunDir: number[]; sun: number[]; amb: number[] };
   /** 地図へ切り替える瞬間 */
   onHandoff: () => void;
   onDone: () => void;
@@ -92,6 +94,11 @@ export function playGlobe(canvas: HTMLCanvasElement, o: GlobeOpts) {
   gl.uniform1i(u('uIsl'), 0);
   gl.uniform1f(u('uLat'), 0.42);
   gl.uniform1f(u('uS'), o.s);
+  // 地図の向き（東 +x・北 -z・上 +y）→ 地球儀の上の島の向き（東 +x・北 +y・上 +z）。夜でも地球の形が見えるよう、太陽の色は少しだけ残す
+  const [sx, sy, sz] = o.sky.sunDir;
+  gl.uniform3f(u('uL'), sx, -sz, sy);
+  gl.uniform3fv(u('uSunC'), o.sky.sun.map((c) => Math.max(c, 0.9)));
+  gl.uniform3fv(u('uAmb'), o.sky.amb);
 
   const HOLD = 700, ZOOM = 3600, FADE = 700;
   const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
@@ -125,7 +132,6 @@ export function playGlobe(canvas: HTMLCanvasElement, o: GlobeOpts) {
     gl.uniform1f(u('uSpin'), -2.6 * (1 - ks) - (1 - ks) * ms * 0.0001);
     gl.uniform1f(u('uT'), ms / 1000);
     gl.uniform1f(u('uCloud'), 1 - sm(0.55, 0.9, k));
-    gl.uniform1f(u('uMark'), 1 - sm(0.8, 1, k));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (k >= 1) { finish(); return; }
     raf = requestAnimationFrame(frame);

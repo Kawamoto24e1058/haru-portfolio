@@ -71,9 +71,13 @@ function hero() {
     <div class="il-tilt il-tilt--t" aria-hidden="true"></div>
     <div class="il-tilt il-tilt--b" aria-hidden="true"></div>
     <div class="il-labels"></div>
-    <aside class="il-card" aria-live="polite" hidden></aside>
+    <section class="il-room" role="dialog" aria-labelledby="il-room-h" hidden>
+      <div class="il-room-bar"><button type="button" class="il-b il-room-out">← 外に出る</button><p class="il-room-h" id="il-room-h"></p></div>
+      <div class="il-room-body"></div>
+      <p class="il-room-foot">いちばん下からさらにスクロールする・ピンチで縮める・Esc・ブラウザの「戻る」でも外に出られます</p>
+    </section>
     <div class="il-ui">
-      <p class="il-hint"><span class="il-hint-pc">スクロールで拡大・ドラッグで移動・ダブルクリックで寄る</span><span class="il-hint-sp">ピンチで拡大・指で移動・ダブルタップで寄る</span></p>
+      <p class="il-hint"><span class="il-hint-pc">スクロールで拡大・ドラッグで移動・建物はクリックか近づくと中へ</span><span class="il-hint-sp">ピンチで拡大・指で移動・建物はタップか近づくと中へ</span></p>
       <div class="il-ctrl">
         <button type="button" class="il-b" data-act="in" aria-label="近づく">＋</button>
         <button type="button" class="il-b" data-act="out" aria-label="離れる">－</button>
@@ -82,6 +86,7 @@ function hero() {
         <button type="button" class="il-b" data-act="read">文章で読む</button>
         <button type="button" class="il-b" data-act="new">別の島</button>
         <span class="il-seed" id="il-seed"></span>
+        <span class="il-sky" id="il-sky" title="見ている端末の時刻に合わせた空です（日の出・日の入りは北緯35度・タイムゾーンから求めた目安）"></span>
       </div>
     </div>
     <div class="il-list" id="il-list" hidden></div>

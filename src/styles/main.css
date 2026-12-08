@@ -104,7 +104,7 @@ html.has-map, html.has-map body { height: 100%; overflow: hidden; overscroll-beh
 html.has-map .il { position: fixed; inset: 60px 0 0; background: rgb(54, 69, 84); }
 /* 地図の上では、ブラウザの拡大・ダブルタップ拡大をさせない（地図の拡大だけにする） */
 html.has-map .il, html.has-map .top { touch-action: none; }
-html.has-map .il-card, html.has-map .il-list { touch-action: pan-y; }
+html.has-map .il-room, html.has-map .il-list { touch-action: pan-y; }
 html.has-map .read.is-open { touch-action: auto; }
 html.has-map .il-stage { display: block; position: absolute; inset: 0; outline-offset: -3px; }
 html.has-map .il-info { position: absolute; z-index: 3; left: 16px; top: 16px; width: min(27rem, 100% - 32px); margin: 0; padding: 16px 18px;
@@ -139,13 +139,23 @@ html.has-map .il-lead { margin-top: 8px; font-size: 13px; }
 .il-lb--repo small { display: none; }
 @keyframes il-in { from { opacity: 0; translate: -50% calc(-100% - 2px); } }
 
-/* 近づいたときに出る中身 */
-.il-card { position: absolute; z-index: 4; right: 16px; bottom: 76px; width: min(380px, 100% - 32px); max-height: calc(100% - 100px); overflow: auto; overscroll-behavior: contain;
-  padding: 18px 18px 20px; border: 1px solid var(--line); border-radius: 8px; background: rgba(14, 14, 16, .95);
-  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: il-card .35s var(--ease); }
-.il-card.is-wide { top: 16px; bottom: 16px; width: min(600px, 100% - 32px); max-height: none; padding: 20px 24px 28px; }
-@keyframes il-card { from { opacity: 0; transform: translateY(10px); } }
-.il-close { position: sticky; float: right; top: 0; margin: -10px -12px 0 0; z-index: 1; width: 36px; height: 36px; border: 0; background: none; font-size: 22px; color: var(--sub); cursor: pointer; }
+/* 建物の中：建物の位置から円が広がって、中身の部屋になる */
+.il-room { position: absolute; z-index: 8; inset: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; outline: none;
+  background: radial-gradient(120% 80% at 50% 0%, #2a2219 0%, #17130f 55%, #0d0b09 100%);
+  clip-path: circle(0 at var(--rx, 50%) var(--ry, 50%)); transition: clip-path .55s cubic-bezier(.6, 0, .2, 1); }
+.il-room.is-open { clip-path: circle(150% at var(--rx, 50%) var(--ry, 50%)); }
+.il-room-bar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 14px; padding: 12px max(16px, (100% - 760px) / 2);
+  background: rgba(23, 19, 15, .9); border-bottom: 1px solid rgba(255, 220, 170, .14); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+.il-room-h { font-size: 13px; letter-spacing: .08em; color: #E2C8A2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.il-room-body { width: min(720px, 100% - 32px); margin: 0 auto; padding: 32px 0 24px; opacity: 0; translate: 0 12px; transition: opacity .4s .25s, translate .5s .25s var(--ease); }
+.il-room.is-open .il-room-body { opacity: 1; translate: 0 0; }
+.il-room-foot { width: min(720px, 100% - 32px); margin: 0 auto; padding: 8px 0 40px; font-size: 12px; color: var(--sub); }
+.il-room .il-c-t { font-size: 26px; }
+.il-room .il-c-d { font-size: 15px; }
+/* 札の「中へ」の案内：真ん中の建物にだけ出す */
+.il-lb-in { display: none; margin-top: 2px; font-style: normal; font-size: 10.5px; font-weight: 400; color: #E2C8A2; }
+.il-lb.is-focus .il-lb-in { display: block; }
+.il-sky { font: 11px var(--mono); color: #C9CED3; text-shadow: 0 1px 6px #000; }
 .il-c img { width: 100%; height: auto; border-radius: 4px; border: 1px solid var(--line); margin-bottom: 14px; }
 .il-c-k { font-size: 11px; letter-spacing: .12em; color: var(--sub); padding-right: 28px; }
 .il-c-q { margin-top: 6px; font-size: 13px; }
@@ -195,14 +205,15 @@ html.has-map .read .sec:first-of-type { padding-top: 56px; }
   .il-who span:last-child { display: none; }
   html.has-map .il-h { font-size: 19px; margin-top: 6px; }
   .il-ui { left: 10px; right: 10px; bottom: 10px; }
-  .il-card, .il-card.is-wide { left: 8px; right: 8px; bottom: 8px; top: auto; width: auto; max-height: 64%; padding: 14px 16px 18px; }
-  .il-card.is-wide { max-height: 82%; }
-  .il-c img { max-height: 120px; object-fit: cover; object-position: top; }
+  .il-room-body { padding-top: 20px; }
+  .il-room .il-c-t { font-size: 21px; }
+  .il-sky { flex-basis: 100%; }
   .il-list { left: 8px; right: 8px; bottom: 60px; width: auto; max-height: 72%; }
   .il-b { min-height: 40px; padding: 0 10px; }
-  .il-stage:has(.il-card.is-on) .il-ui { display: none; }
 }
-.motion-off .il-lb, .motion-off .il-card { animation: none; }
+.il-stage.is-inside .il-labels, .il-stage.is-inside .il-ui { visibility: hidden; }
+.motion-off .il-lb { animation: none; }
+.motion-off .il-room, .motion-off .il-room-body { transition: none; }
 
 /* 始まりの地球儀。降りきったら、下の地図へ溶けるように切り替える */
 .il-globe { position: absolute; inset: 0; z-index: 6; width: 100%; height: 100%; display: block; background: #03050a; transition: opacity .7s ease; }

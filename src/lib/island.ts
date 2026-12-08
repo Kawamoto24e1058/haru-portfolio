@@ -5,10 +5,11 @@
  * いちばん近く：真ん中の場所の中身を出す。
  * 文字はすべて HTML（読み上げ・選択・リンクができるように）。位置だけを毎フレーム合わせる。
  */
-import { Mesh, R, type Spot, type Style, TIER_NO, type Terrain, type Tier, building, heightAt, lights, makeTerrain, placeAll, terrainMesh, trees } from './island-gen';
+import { Mesh, R, type Spot, type Style, TIER_NO, type Terrain, type Tier, building, heightAt, makeTerrain, placeAll, terrainMesh, trees } from './island-gen';
 import { type M4, inv, lookAt, mul, persp, xf } from './mat4';
 import { isMotionOff, onMotion } from './motion';
 import { frame, onQuality, perf } from './perf';
+import { type Sky, skyAt } from './sky';
 
 export interface Item {
   key: string;
@@ -32,7 +33,12 @@ const SHOW = [95, 95, 34, 17, 60];
 const AUTO = [17, 16, 10, 7];
 /** 選んだときに寄る距離 */
 const NEAR = [12, 11.5, 8, 5.5];
-const FOG = [0.21, 0.27, 0.33];
+/** この距離より近づくと、その建物の中に入る */
+const ENTER = [6, 6, 4.2, 3.6];
+/** 中に入るとき、最後に寄る距離 */
+const INSIDE = [2.2, 2.2, 1.6, 1.2];
+/** 明るくする場所の数の上限（シェーダーの配列の大きさ） */
+const SPOTS = 8;
 
 // ---------- シェーダー ----------
 const LIT_VS = `#version 300 es
@@ -44,23 +50,47 @@ void main(){
   if(aGrp.w>-.5){ float g=uGrow[int(aGrp.w+.5)]; p=aGrp.xyz+(aPos-aGrp.xyz)*g; if(g<.01) p=vec3(0.,-99.,0.); }
   vPos=p; vCol=aCol; vInfo=aExt.xy; vUv=aExt.zw; gl_Position=uVP*vec4(p,1.);
 }`;
+// 明るさのナッジ：代表作・自己紹介などの周りを少し明るく、ほかを少し暗くする（印は付けない）
+const SPOT_GLSL = `
+uniform vec4 uSpots[${SPOTS}]; uniform int uSpotN; uniform float uNight, uNudge;
+float spotAt(vec3 p){
+  float s=0.;
+  for(int i=0;i<${SPOTS};i++){ if(i>=uSpotN) break; vec4 q=uSpots[i];
+    s=max(s,q.w*(1.-smoothstep(q.z*.35,q.z,distance(p.xz,q.xy)))); }
+  return s;
+}
+vec3 nudge(vec3 c,vec3 p){
+  float s=spotAt(p);
+  float m=mix(1.,mix(.84-.2*uNight,1.1+.32*uNight,s),uNudge);
+  return c*m+vec3(1.,.72,.4)*s*uNight*.05*uNudge;
+}`;
 const LIT_FS = `#version 300 es
 precision highp float;
 in vec3 vPos, vColS; flat in vec3 vCol; flat in vec2 vInfo; in vec2 vUv;
-uniform vec3 uSun, uEye, uFog; uniform vec2 uFogR; uniform float uT, uFocus, uSmooth;
+uniform vec3 uSun, uSunC, uAmb, uMoon, uMoonC, uEye, uFog, uWater; uniform vec2 uFogR; uniform float uT, uFocus, uSmooth;
+${SPOT_GLSL}
 out vec4 o;
 void main(){
   vec3 n=normalize(cross(dFdx(vPos),dFdy(vPos)));
-  float dif=max(dot(n,uSun),0.);
-  vec3 c=mix(vCol,vColS,uSmooth)*(vec3(.34,.38,.48)*(.6+.4*n.y)+vec3(1.,.9,.76)*dif*.95);
-  if(vPos.y<0.) c=mix(c,vec3(.05,.17,.24),clamp(.25-vPos.y*.3,0.,1.));
-  if(vInfo.x>.5){
-    vec2 g=fract(vUv*vec2(6.,6.5));
-    float w=step(.3,g.x)*step(g.x,.7)*step(.28,g.y)*step(g.y,.72)*step(.12,vUv.y);
-    float fl=.82+.18*sin(uT*1.4+vInfo.y*2.3+floor(vUv.x*6.)*1.9+floor(vUv.y*6.5));
-    c=mix(c,vec3(1.,.74,.38)*1.35*fl,w);
+  float dif=max(dot(n,uSun),0.), mdf=max(dot(n,uMoon),0.);
+  vec3 c=mix(vCol,vColS,uSmooth)*(uAmb*(.6+.4*n.y)*1.15+uSunC*dif*.95+uMoonC*mdf);
+  if(vPos.y<0.) c=mix(c,uWater*.35,clamp(.25-vPos.y*.3,0.,1.));
+  // 窓：1 いつも灯る（夜は強く）、2 夜だけ灯る、3 夜は面ごと光る（灯台）
+  float e=vInfo.x;
+  if(e>.5){
+    vec3 warm=vec3(1.,.74,.38);
+    if(e>2.5) c=mix(c,warm*1.7,uNight*.9);
+    else {
+      vec2 g=fract(vUv*vec2(6.,6.5));
+      float w=step(.3,g.x)*step(g.x,.7)*step(.28,g.y)*step(g.y,.72)*step(.12,vUv.y);
+      float fl=.82+.18*sin(uT*1.4+vInfo.y*2.3+floor(vUv.x*6.)*1.9+floor(vUv.y*6.5));
+      // 夜だけ灯る窓は、ところどころ消えている
+      float on=e<1.5?1.:uNight*step(.35,fract(sin(dot(floor(vUv*vec2(6.,6.5))+vInfo.y,vec2(12.99,78.23)))*43758.5));
+      c=mix(c,warm*mix(1.15,1.45,uNight)*fl,w*on*(e<1.5?mix(.75,1.,uNight):1.));
+    }
   }
-  if(abs(vInfo.y-uFocus)<.5) c+=vec3(.12,.09,.05);
+  if(abs(vInfo.y-uFocus)<.5) c+=vec3(.12,.09,.05)*(1.-.5*uNight);
+  c=nudge(c,vPos);
   float f=smoothstep(uFogR.x,uFogR.y,distance(vPos,uEye));
   o=vec4(mix(c,uFog,f),1.);
 }`;
@@ -69,45 +99,22 @@ layout(location=0) in vec3 aPos; uniform mat4 uVP; out vec3 vP;
 void main(){ vP=aPos; gl_Position=uVP*vec4(aPos,1.); }`;
 const WATER_FS = `#version 300 es
 precision highp float;
-in vec3 vP; uniform vec3 uEye, uFog; uniform vec2 uFogR; uniform float uT; out vec4 o;
+in vec3 vP; uniform vec3 uEye, uFog, uWater; uniform vec2 uFogR; uniform float uT;
+${SPOT_GLSL}
+out vec4 o;
 void main(){
   vec3 v=normalize(uEye-vP);
   float a=mix(.55,.9,pow(1.-abs(v.y),2.));
-  vec3 c=vec3(.15,.38,.49);
+  vec3 c=uWater;
   float s=sin(vP.x*1.7+uT*.6)*sin(vP.z*1.9-uT*.5);
   c*=.95+.05*s;
   // 地形の外（下に何もない所）は、地形の上の海と同じ見た目になるように塗りつぶす
   float e=smoothstep(${(R * 0.8).toFixed(1)},${(R * 0.97).toFixed(1)},max(abs(vP.x),abs(vP.z)));
-  vec3 pre=mix(c*a,vec3(.15,.38,.49)*a+vec3(.05,.17,.24)*(1.-a),e); a=mix(a,1.,e); c=pre/a;
+  vec3 pre=mix(c*a,uWater*a+uWater*.35*(1.-a),e); a=mix(a,1.,e); c=pre/a;
+  c=nudge(c,vP);
   float f=smoothstep(uFogR.x,uFogR.y,distance(vP,uEye));
   c=mix(c,uFog,f); a=mix(a,1.,f);
   o=vec4(c*a,a);
-}`;
-const GLOW_VS = `#version 300 es
-layout(location=0) in vec3 aPos; layout(location=1) in vec2 aB; layout(location=2) in vec2 aOff;
-uniform mat4 uVP; uniform float uRad; out vec2 vB; out float vPh;
-void main(){
-  vB=aB; vPh=fract(sin(dot(aPos.xz,vec2(12.9898,78.233)))*43758.5);
-  gl_Position=uVP*vec4(aPos+vec3(aOff.x,0.,aOff.y)*uRad,1.);
-}`;
-// 遠くからの灯り：芯の光と、外へ広がる波紋（地図アプリの「ここ」の印のように）。代表作は暖色、自己紹介などは寒色
-const GLOW_FS = `#version 300 es
-precision highp float;
-in vec2 vB; in float vPh; uniform float uT, uOn, uBeam; out vec4 o;
-void main(){
-  float a; vec3 c;
-  if(uBeam>.5){ a=pow(1.-vB.x,1.6)*(.3+.12*sin(uT*1.5)); c=vec3(1.,.78,.45); }
-  else {
-    // 控えめに：小さな灯りと、ときどき広がる薄い輪。気づく人は気づく程度
-    float t=vB.x, hot=step(.9,vB.y);
-    float core=exp(-t*t*160.)*.5+exp(-t*t*22.)*.08;
-    float ph=fract(uT*.16+vPh);
-    float ring=exp(-pow((t-ph)*16.,2.))*pow(1.-ph,2.)*.22;
-    a=(core+ring)*mix(.4,1.,hot);
-    c=mix(vec3(.78,.88,1.),vec3(1.,.86,.64),hot);
-  }
-  a*=uOn;
-  o=vec4(c*a,min(a,1.));
 }`;
 
 function prog(gl: WebGL2RenderingContext, vs: string, fs: string) {
@@ -163,18 +170,22 @@ export interface IslandUI {
   stage: HTMLElement;
   canvas: HTMLCanvasElement;
   labels: HTMLElement;
-  card: HTMLElement;
+  /** 建物の中（中身を出す面）。.il-room-out（外に出るボタン）、.il-room-h（名前）、.il-room-body（中身）を含む */
+  room: HTMLElement;
   onSeed?: (seed: number) => void;
+  /** 建物に入ったとき・出たとき（ブラウザの「戻る」で出られるようにするため） */
+  onEnter?: (key: string) => void;
+  onExit?: (byHistory: boolean) => void;
 }
 
-interface Placed { item: Item; spot: Spot; top: number; id: number; t: number; label: HTMLButtonElement; size?: number[] }
+interface Placed { item: Item; spot: Spot; top: number; id: number; t: number; glow: number; label: HTMLButtonElement; size?: number[] }
 
 export const FOV = 0.7;
 
 export class Island {
   private gl: WebGL2RenderingContext;
-  private lit; private water; private glow;
-  private geo: { terrain?: Geo; props?: Geo; water?: Geo; disc?: Geo; beam?: Geo } = {};
+  private lit; private water;
+  private geo: { terrain?: Geo; props?: Geo; water?: Geo } = {};
   private placed: Placed[] = [];
   private terrain!: Terrain;
   seed = 0;
@@ -186,13 +197,23 @@ export class Island {
   private W = 1; private H = 1;
   private grow = new Float32Array(5);
   private landC = [0, 0];
+  private spots = new Float32Array(SPOTS * 4); private spotN = 0;
+  private sky: Sky = skyAt(new Date());
   // 状態
   private selected: Placed | null = null;
   private focus: Placed | null = null;
+  /** 入ろうとして近づいている建物 */
+  private entering: Placed | null = null;
+  /** いま中にいる建物 */
+  private inside: Placed | null = null;
+  private outZoom = 1;
+  /** 外に出た直後は、続くスクロールやピンチで また入ってしまわないようにする */
+  private noEnter = 0;
   private autoOff = false;
   private fly: { t0: number; dur: number; from: number[]; to: number[] } | null = null;
   private dirty = true; private raf = 0; private visible = true; private lastInput = 0; private lastDraw = 0;
   private t0 = performance.now();
+  private room: { el: HTMLElement; out: HTMLButtonElement; h: HTMLElement; body: HTMLElement; endSince: number; push: number; hideT: number; last: number; armed: boolean };
 
   constructor(private ui: IslandUI, private items: Item[]) {
     const gl = ui.canvas.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -200,7 +221,8 @@ export class Island {
     this.gl = gl;
     this.lit = prog(gl, LIT_VS, LIT_FS);
     this.water = prog(gl, WATER_VS, WATER_FS);
-    this.glow = prog(gl, GLOW_VS, GLOW_FS);
+    const r = ui.room;
+    this.room = { el: r, out: r.querySelector('.il-room-out')!, h: r.querySelector('.il-room-h')!, body: r.querySelector('.il-room-body')!, endSince: Infinity, push: 0, hideT: 0, last: 0, armed: false };
     this.bind();
     new ResizeObserver(() => this.resize()).observe(ui.stage);
     new IntersectionObserver((en) => { this.visible = en[0].isIntersecting; this.kick(); }).observe(ui.stage);
@@ -215,29 +237,34 @@ export class Island {
   build(seed: number, intro = true) {
     const gl = this.gl;
     for (const g of Object.values(this.geo)) if (g) { gl.deleteVertexArray(g.vao); g.bufs.forEach((b) => gl.deleteBuffer(b)); }
+    if (this.inside) this.closeRoom();
+    this.inside = this.entering = null;
     this.seed = seed;
     const t = this.terrain = makeTerrain(seed);
     const spots = placeAll(t, this.items.map((i) => ({ tier: i.tier, coast: i.coast })), seed);
     const props = new Mesh();
-    const lit: { x: number; y: number; z: number; top: number; glow: number }[] = [];
     this.ui.labels.textContent = '';
     this.placed = this.items.map((item, k) => {
       const id = k + 1;
       const b = building(props, t, spots[k], item.tier, item.style, id, !!item.muted, seed);
-      lit.push({ ...spots[k], top: b.top, glow: b.glow });
-      return { item, spot: spots[k], top: b.top, id, t: TIER_NO[item.tier], label: this.label(item, k) };
+      return { item, spot: spots[k], top: b.top, id, t: TIER_NO[item.tier], glow: b.glow, label: this.label(item, k) };
     });
     trees(props, t, spots, seed);
     let cx = 0, cz = 0, n = 0;
     for (const p of this.placed) if (p.t <= 1) { cx += p.spot.x; cz += p.spot.z; n++; }
     this.landC = n ? [cx / n, cz / n] : [0, 0];
-    const L = lights(lit);
+    // 明るくする場所：代表作は強く広く、自己紹介などは少し
+    this.spots.fill(0);
+    this.spotN = 0;
+    for (const p of [...this.placed].sort((a, b) => b.glow - a.glow)) {
+      if (!p.glow || this.spotN >= SPOTS) continue;
+      this.spots.set([p.spot.x, p.spot.z, p.glow >= 1 ? 7.5 : 6, p.glow], this.spotN * 4);
+      this.spotN++;
+    }
     this.geo.terrain = upload(gl, terrainMesh(t));
     this.geo.props = upload(gl, props);
     const S = R * 12;
     this.geo.water = uploadRaw(gl, new Float32Array([-S, 0, -S, S, 0, -S, S, 0, S, -S, 0, -S, S, 0, S, -S, 0, S]), [[0, 3]]);
-    this.geo.disc = uploadRaw(gl, L.disc, [[0, 3], [1, 2], [2, 2]]);
-    this.geo.beam = uploadRaw(gl, L.beam, [[0, 3], [1, 2]]);
     this.selected = null;
     this.setFocus(null);
     this.resize();
@@ -245,6 +272,9 @@ export class Island {
     else { this.fly = null; this.tx = 0; this.tz = 0; this.d = this.dMax; this.touch(); }
     this.ui.onSeed?.(seed);
   }
+
+  /** 空と光（見ている人の時刻） */
+  setSky(s: Sky) { this.sky = s; this.touch(); }
 
   private label(item: Item, k: number) {
     const b = document.createElement('button');
@@ -255,7 +285,11 @@ export class Island {
     strong.textContent = item.title;
     b.append(strong);
     if (item.sub) { const s = document.createElement('small'); s.textContent = item.sub; b.append(s); }
-    b.addEventListener('click', () => this.select(k));
+    const hint = document.createElement('i');
+    hint.className = 'il-lb-in';
+    hint.textContent = 'タップかズームで中へ';
+    b.append(hint);
+    b.addEventListener('click', () => this.enter(k));
     this.ui.labels.append(b);
     return b;
   }
@@ -276,7 +310,8 @@ export class Island {
   private clampT() {
     const m = R * 0.9;
     this.tx = Math.min(m, Math.max(-m, this.tx)); this.tz = Math.min(m, Math.max(-m, this.tz));
-    this.d = Math.min(this.dMax, Math.max(this.dMin, this.d));
+    // 建物に入るときだけ、ふだんより近くまで寄る
+    this.d = Math.min(this.dMax, Math.max(this.entering || this.inside ? 0.8 : this.dMin, this.d));
   }
   /** 画面上の点 → 地面（見ている所の高さの面）の点 */
   private ground(sx: number, sy: number) {
@@ -294,8 +329,14 @@ export class Island {
     if (c[3] <= 0) return null;
     return [((c[0] / c[3]) * 0.5 + 0.5) * this.W, (1 - ((c[1] / c[3]) * 0.5 + 0.5)) * this.H];
   }
+  /** 建物の真ん中の高さの、画面上の位置 */
+  private mid(p: Placed) { return this.screen(p.spot.x, p.spot.y + (p.top - p.spot.y) * 0.5 * this.grow[p.t], p.spot.z); }
+
+  /** 入ろうとしている間・中にいる間は、地図を動かさない */
+  private get busy() { return !!(this.entering || this.inside); }
 
   pan(x0: number, y0: number, x1: number, y1: number) {
+    if (this.busy) return;
     const a = this.ground(x0, y0), b = this.ground(x1, y1);
     if (!a || !b) return;
     this.tx += a[0] - b[0]; this.tz += a[1] - b[1];
@@ -303,11 +344,39 @@ export class Island {
     this.clampT(); this.touch();
   }
   zoomAt(sx: number, sy: number, k: number) {
+    // 中にいるとき：引く（ピンチを閉じる・Ctrl+ホイールで縮小）と外に出る
+    if (this.inside) {
+      this.outZoom = k > 1 ? this.outZoom * k : 1;
+      if (this.outZoom > 1.6) this.exit();
+      return;
+    }
+    if (this.entering) return;
+    // 外に出た直後から続いているスクロール・ピンチの間は、入らない時間を延ばす
+    const now = performance.now();
+    if (now < this.noEnter) this.noEnter = Math.max(this.noEnter, now + 400);
     const a = this.ground(sx, sy);
     this.d *= k; this.autoOff = false; this.clampT(); this.update();
     const b = this.ground(sx, sy);
     if (a && b) { this.tx += a[0] - b[0]; this.tz += a[1] - b[1]; this.clampT(); }
     this.touch();
+    // 十分に近づいたら、指（カーソル）の近くの建物に入る
+    if (k < 1) {
+      // 建物の根元・真ん中・屋根のどれかが、指（カーソル）か画面の真ん中の近くにあるもの。いちばん近くまで寄ったときは広めに探す
+      const md = Math.min(this.W, this.H);
+      const atMin = this.d <= this.dMin + 0.01;
+      let best = -1, bd = md * (atMin ? 0.5 : 0.3);
+      this.placed.forEach((p, i) => {
+        if (this.grow[p.t] < 0.9) return;
+        for (const y of [p.spot.y, (p.spot.y + p.top) / 2, p.top]) {
+          const s = this.screen(p.spot.x, y, p.spot.z);
+          if (!s) continue;
+          const dd = Math.min(Math.hypot(s[0] - sx, s[1] - sy), Math.hypot(s[0] - this.W / 2, s[1] - this.H / 2) * 1.15);
+          if (dd < bd) { bd = dd; best = i; }
+        }
+      });
+      const p = this.placed[best];
+      if (p && (this.d < ENTER[p.t] || atMin) && now > this.noEnter) this.enter(best);
+    }
   }
   zoomBy(k: number) { this.fly = null; this.zoomAt(this.W / 2, this.H / 2, k); }
 
@@ -319,6 +388,8 @@ export class Island {
   }
   /** 全体が見える位置へ */
   home(animate = !isMotionOff(), intro = false) {
+    if (this.inside) this.exit();
+    this.entering = null;
     this.selected = null;
     const [x, z] = [this.landC[0] * 0.3, this.landC[1] * 0.3];
     if (intro && animate) { this.tx = x; this.tz = z; this.d = this.dMax; this.fly = { t0: performance.now(), dur: 2000, from: [x, z, this.dMax], to: [x, z, this.dMax * 0.88] }; this.touch(); }
@@ -327,8 +398,10 @@ export class Island {
   /** 地球儀から引き継ぐときの高さ（島の半分の幅を、地球の上で何ラジアンにするか s から求める） */
   handoffAlt(s: number) { return (this.dMax * s) / R; }
   get terrainData() { return this.terrain; }
+  get isInside() { return !!this.inside; }
   /** ある種類の場所が全部入るように寄る（例：代表作） */
   fitTier(tier: Tier) {
+    if (this.inside) this.exit();
     const ps = this.placed.filter((p) => p.item.tier === tier);
     if (!ps.length) return;
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
@@ -336,20 +409,41 @@ export class Island {
     const span = Math.max(x1 - x0, (z1 - z0) * (this.W / this.H), 10) + 14;
     const d = span / (2 * Math.tan(FOV / 2) * Math.min(1, this.W / this.H));
     this.selected = null;
+    this.entering = null;
     this.flyTo((x0 + x1) / 2, (z0 + z1) / 2, Math.min(SHOW[TIER_NO[tier]] * 0.6, Math.max(NEAR[TIER_NO[tier]], d)));
   }
   index(key: string) { return this.items.findIndex((i) => i.key === key); }
 
-  select(k: number) {
+  /** その建物へ近づいて、中に入る */
+  enter(k: number) {
     const p = this.placed[k];
-    if (!p) return;
+    if (!p || this.inside === p || this.entering === p) return;
+    if (this.inside) { this.closeRoom(true); this.inside = null; }
     this.selected = p;
+    this.entering = p;
     this.autoOff = false;
-    this.flyTo(p.spot.x, p.spot.z, NEAR[p.t]);
     this.setFocus(p);
+    if (isMotionOff()) { this.flyTo(p.spot.x, p.spot.z, INSIDE[p.t], false); this.openRoom(p); return; }
+    this.flyTo(p.spot.x, p.spot.z, INSIDE[p.t], true, 900);
   }
-  deselect() { this.autoOff = true; this.selected = null; this.setFocus(null); this.touch(); }
-  /** 画面上の点に一番近い場所を選ぶ（まだ見えていない場所は選ばない） */
+  /** 前と同じ名前で呼べるように */
+  select(k: number) { this.enter(k); }
+  /** 建物から出て、少し引いた所へ戻る */
+  exit(byHistory = false) {
+    const p = this.inside ?? this.entering;
+    if (!p) return;
+    const was = !!this.inside;
+    this.inside = this.entering = null;
+    this.selected = null;
+    this.autoOff = true;
+    if (was) this.closeRoom();
+    this.noEnter = performance.now() + 1200;
+    this.flyTo(p.spot.x, p.spot.z, NEAR[p.t] * 1.3);
+    this.ui.stage.focus({ preventScroll: true });
+    if (was) this.ui.onExit?.(byHistory);
+  }
+  deselect() { if (this.inside || this.entering) { this.exit(); return; } this.autoOff = true; this.selected = null; this.setFocus(null); this.touch(); }
+  /** 画面上の点に一番近い場所に入る（まだ見えていない場所は選ばない） */
   pick(sx: number, sy: number) {
     let best = -1, bd = 34;
     this.placed.forEach((p, k) => {
@@ -362,25 +456,48 @@ export class Island {
         if (dd < bd) { bd = dd; best = k; }
       }
     });
-    if (best >= 0) this.select(best); else this.deselect();
+    if (best >= 0) this.enter(best); else this.deselect();
+  }
+
+  // ---------- 建物の中 ----------
+  private openRoom(p: Placed) {
+    const r = this.room;
+    clearTimeout(r.hideT);
+    const s = this.mid(p) ?? [this.W / 2, this.H / 2];
+    r.el.style.setProperty('--rx', `${s[0].toFixed(0)}px`);
+    r.el.style.setProperty('--ry', `${s[1].toFixed(0)}px`);
+    r.h.textContent = p.item.title;
+    r.body.textContent = '';
+    r.body.append(p.item.card());
+    r.el.classList.toggle('is-wide', !!p.item.wide);
+    r.el.dataset.tier = p.item.tier;
+    r.el.hidden = false;
+    r.el.scrollTop = 0;
+    r.endSince = this.roomAtEnd() ? performance.now() + 500 : Infinity;
+    r.push = 0;
+    r.armed = false;
+    this.outZoom = 1;
+    // 次のフレームで広げる（広がる動きを見せるため）
+    requestAnimationFrame(() => r.el.classList.add('is-open'));
+    this.ui.stage.classList.add('is-inside');
+    this.entering = null;
+    this.inside = p;
+    r.out.focus({ preventScroll: true });
+    this.ui.onEnter?.(p.item.key);
+  }
+  private roomAtEnd() { const e = this.room.el; return e.scrollTop + e.clientHeight >= e.scrollHeight - 2; }
+  private closeRoom(now = false) {
+    const r = this.room;
+    r.el.classList.remove('is-open');
+    this.ui.stage.classList.remove('is-inside');
+    clearTimeout(r.hideT);
+    const hide = () => { if (!this.inside) { r.el.hidden = true; r.body.textContent = ''; } };
+    if (now || isMotionOff()) { r.el.hidden = true; r.body.textContent = ''; } else r.hideT = window.setTimeout(hide, 520);
   }
 
   private setFocus(p: Placed | null) {
     if (p === this.focus) return;
     this.focus = p;
-    const card = this.ui.card;
-    card.textContent = '';
-    if (p) {
-      const close = document.createElement('button');
-      close.type = 'button'; close.className = 'il-close'; close.textContent = '×';
-      close.setAttribute('aria-label', '閉じる');
-      close.addEventListener('click', () => this.deselect());
-      card.append(close, p.item.card());
-      card.scrollTop = 0;
-    }
-    card.classList.toggle('is-on', !!p);
-    card.classList.toggle('is-wide', !!p?.item.wide);
-    card.hidden = !p;
     this.placed.forEach((q) => q.label.classList.toggle('is-focus', q === p));
   }
 
@@ -413,40 +530,56 @@ export class Island {
       this.clampT();
       if (k >= 1) this.fly = null;
       this.dirty = true;
-    }
+      // 入るときは、建物に着く少し前から中の面を広げる
+      if (this.entering && (k >= 0.72 || !this.fly)) { this.update(); this.openRoom(this.entering); }
+    } else if (this.entering) this.openRoom(this.entering);
     const anim = !isMotionOff();
     const idle = now - this.lastInput > 2000;
-    if (this.dirty || (anim && (!idle || now - this.lastDraw > 32))) {
+    // 中にいる間は地図が見えないので、描き直さない
+    if (!this.inside && (this.dirty || (anim && (!idle || now - this.lastDraw > 32)))) {
       const s = performance.now();
       this.draw(now);
       this.lastDraw = now;
       frame(now, performance.now() - s);
       this.dirty = false;
     }
-    if (anim || this.fly) this.kick();
+    if ((anim && !this.inside) || this.fly) this.kick();
   }
 
   private draw(now: number) {
     const gl = this.gl;
+    const sky = this.sky;
     this.update();
     for (let i = 0; i < 5; i++) this.grow[i] = sstep(SHOW[i], SHOW[i] * 0.62, this.d);
     this.layout();
     const t = isMotionOff() ? 0 : (now - this.t0) / 1000;
     const fogR = [this.d * 1.4, this.d * 4.5 + 30];
+    const F = sky.fog;
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
-    gl.clearColor(FOG[0], FOG[1], FOG[2], 1);
+    gl.clearColor(F[0], F[1], F[2], 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.depthMask(true);
-    gl.useProgram(this.lit.p);
-    gl.uniformMatrix4fv(this.lit.u('uVP'), false, this.vp);
-    const sun = [-0.45, 0.8, 0.4], l = Math.hypot(...sun);
-    gl.uniform3f(this.lit.u('uSun'), sun[0] / l, sun[1] / l, sun[2] / l);
-    gl.uniform3f(this.lit.u('uEye'), this.eye[0], this.eye[1], this.eye[2]);
-    gl.uniform3f(this.lit.u('uFog'), FOG[0], FOG[1], FOG[2]);
-    gl.uniform2f(this.lit.u('uFogR'), fogR[0], fogR[1]);
-    gl.uniform1f(this.lit.u('uT'), t);
+    const common = (pr: ReturnType<typeof prog>) => {
+      gl.useProgram(pr.p);
+      gl.uniformMatrix4fv(pr.u('uVP'), false, this.vp);
+      gl.uniform3f(pr.u('uEye'), this.eye[0], this.eye[1], this.eye[2]);
+      gl.uniform3fv(pr.u('uFog'), F);
+      gl.uniform3fv(pr.u('uWater'), sky.water);
+      gl.uniform2f(pr.u('uFogR'), fogR[0], fogR[1]);
+      gl.uniform1f(pr.u('uT'), t);
+      gl.uniform4fv(pr.u('uSpots'), this.spots);
+      gl.uniform1i(pr.u('uSpotN'), this.spotN);
+      gl.uniform1f(pr.u('uNight'), sky.night);
+      gl.uniform1f(pr.u('uNudge'), 1);
+    };
+    common(this.lit);
+    gl.uniform3fv(this.lit.u('uSun'), sky.dir);
+    gl.uniform3fv(this.lit.u('uSunC'), sky.sun);
+    gl.uniform3fv(this.lit.u('uAmb'), sky.amb);
+    gl.uniform3f(this.lit.u('uMoon'), 0.36, 0.78, -0.5);
+    gl.uniform3fv(this.lit.u('uMoonC'), sky.moon);
     gl.uniform1f(this.lit.u('uFocus'), this.focus ? this.focus.id : -1);
     gl.uniform1fv(this.lit.u('uGrow'), this.grow);
     for (const [g, sm] of [[this.geo.terrain, 1], [this.geo.props, 0]] as const) {
@@ -460,32 +593,11 @@ export class Island {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.depthMask(false);
     if (this.geo.water) {
-      gl.useProgram(this.water.p);
-      gl.uniformMatrix4fv(this.water.u('uVP'), false, this.vp);
-      gl.uniform3f(this.water.u('uEye'), this.eye[0], this.eye[1], this.eye[2]);
-      gl.uniform3f(this.water.u('uFog'), FOG[0], FOG[1], FOG[2]);
-      gl.uniform2f(this.water.u('uFogR'), fogR[0], fogR[1]);
-      gl.uniform1f(this.water.u('uT'), t);
+      common(this.water);
       gl.bindVertexArray(this.geo.water.vao);
       gl.drawArrays(gl.TRIANGLES, 0, this.geo.water.n);
     }
-    // 灯り：遠いほど地面の丸い光、中くらいで光の柱
-    gl.blendFunc(gl.ONE, gl.ONE);
-    gl.useProgram(this.glow.p);
-    gl.uniformMatrix4fv(this.glow.u('uVP'), false, this.vp);
-    gl.uniform1f(this.glow.u('uT'), t);
-    // 丸い光は、画面上でいつも同じくらいの大きさに見えるよう、距離に合わせて広げる。山に隠れないよう前面に描く
-    gl.uniform1f(this.glow.u('uRad'), this.d * 0.055 * Math.min(1, this.W / this.H));
-    for (const [g, on, beam] of [[this.geo.disc, sstep(18, 55, this.d), 0], [this.geo.beam, this.grow[0] * sstep(8, 30, this.d), 1]] as const) {
-      if (!g || !g.n || on < 0.01) continue;
-      if (beam) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);
-      gl.uniform1f(this.glow.u('uOn'), on);
-      gl.uniform1f(this.glow.u('uBeam'), beam);
-      gl.bindVertexArray(g.vao);
-      gl.drawArrays(gl.TRIANGLES, 0, g.n);
-    }
     gl.bindVertexArray(null);
-    gl.enable(gl.DEPTH_TEST);
     gl.depthMask(true);
   }
 
@@ -508,7 +620,10 @@ export class Island {
       if (on && p.t === 3 && s) on = Math.hypot(s[0] - c[0], s[1] - c[1]) < md * 0.45;
       if (p === this.focus && s) on = true;
       if (on && s) {
-        if (!p.size) { p.label.classList.add('is-on'); p.size = [p.label.offsetWidth, p.label.offsetHeight]; }
+        if (!p.size || p.label.classList.contains('is-focus') !== (p.size[2] === 1)) {
+          p.label.classList.add('is-on');
+          p.size = [p.label.offsetWidth, p.label.offsetHeight, p.label.classList.contains('is-focus') ? 1 : 0];
+        }
         const [w, hh] = p.size;
         let y = s[1];
         for (let k = 0; k < 4 && hit(s[0] - w / 2, y - hh - 8, s[0] + w / 2, y - 8); k++) {
@@ -526,8 +641,8 @@ export class Island {
         if (dd < nd) { nd = dd; near = p; }
       }
     }
-    // 近くまで寄ったら、真ん中の場所の中身を出す。選んだ場所は、画面の端へ外れるか離れるまで出し続ける
-    if (this.selected && !this.fly) {
+    // 近くまで寄ったら、真ん中の建物の札に「中へ」の案内を出し、建物を少し明るくする
+    if (this.selected && !this.fly && !this.busy) {
       const sp = this.selected;
       const s = this.screen(sp.spot.x, sp.spot.y, sp.spot.z);
       if (!s || Math.hypot(s[0] - c[0], s[1] - c[1]) > md * 0.48 || z > AUTO[sp.t] * 1.8) this.selected = null;
@@ -540,12 +655,14 @@ export class Island {
     const pts = new Map<number, { x: number; y: number }>();
     let start = { x: 0, y: 0, t: 0, moved: 0 };
     let lastTap = 0;
-    const rel = (e: PointerEvent | WheelEvent) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const rel = (e: { clientX: number; clientY: number }) => { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
     cv.addEventListener('pointerdown', (e) => {
       cv.setPointerCapture(e.pointerId);
       const p = rel(e);
       pts.set(e.pointerId, p);
       if (pts.size === 1) start = { ...p, t: performance.now(), moved: 0 };
+      // 入ろうとしている途中で触ったら、入るのをやめる
+      if (this.entering) { this.entering = null; this.selected = null; }
       this.fly = null;
       this.ui.stage.classList.add('is-drag');
     });
@@ -571,7 +688,7 @@ export class Island {
       pts.delete(e.pointerId);
       if (pts.size) return;
       this.ui.stage.classList.remove('is-drag');
-      if (e.type !== 'pointerup' || start.moved >= 6 || performance.now() - start.t > 600) return;
+      if (e.type !== 'pointerup' || start.moved >= 6 || performance.now() - start.t > 600 || this.busy) return;
       const p = rel(e);
       // ダブルタップ（ダブルクリック）で、その場所へ寄る
       const now = performance.now();
@@ -582,15 +699,44 @@ export class Island {
     cv.addEventListener('pointerup', up);
     cv.addEventListener('pointercancel', up);
     // サイト全体が地図なので、ホイールとトラックパッドのピンチはいつも地図の拡大縮小にする（ページの拡大にしない）
+    const room = this.room;
     this.ui.stage.addEventListener('wheel', (e) => {
-      // 中身の面・一覧の上では、その中のスクロールに任せる（ピンチは除く）
-      if ((e.target as HTMLElement).closest?.('.il-card, .il-list') && !e.ctrlKey) return;
+      const tg = e.target as HTMLElement;
+      // 一覧の上では、その中のスクロールに任せる（ピンチは除く）
+      if (tg.closest?.('.il-list') && !e.ctrlKey) return;
+      // 建物の中：ふつうは中身のスクロール。いちばん上でさらに上へスクロールし続けると外に出る
+      if (this.inside && !e.ctrlKey) {
+        // 地図と同じく「下へ＝離れる」。中身のいちばん下で、いったん手を止めてから、さらに下へスクロールし続けると外に出る
+        const now = performance.now();
+        if (now - room.last > 250) room.armed = this.roomAtEnd() && now > room.endSince;
+        room.last = now;
+        if (e.deltaY > 0 && room.armed && this.roomAtEnd()) {
+          room.push += e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+          if (room.push > 260) { room.push = 0; this.exit(); }
+        } else room.push = 0;
+        return;
+      }
       e.preventDefault();
       const p = rel(e);
       const k = Math.exp(e.deltaY * (e.ctrlKey ? 0.012 : 0.0018) * (e.deltaMode === 1 ? 16 : 1));
-      this.fly = null;
+      this.fly = this.entering ? this.fly : null;
       this.zoomAt(p.x, p.y, k);
     }, { passive: false });
+    // スクロールしていちばん上に来た時刻（慣性のスクロールで、うっかり外に出ないように少し待つ）
+    // いちばん下に着いた時刻（慣性のスクロールで、うっかり外に出ないように少し待つ）
+    room.el.addEventListener('scroll', () => {
+      if (!this.roomAtEnd()) room.endSince = Infinity;
+      else if (room.endSince === Infinity) room.endSince = performance.now() + 350;
+    }, { passive: true });
+    room.out.addEventListener('click', () => this.exit());
+    // 中でピンチを閉じると外に出る
+    let pin = 0;
+    const tdist = (t: TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    room.el.addEventListener('touchstart', (e) => { pin = e.touches.length === 2 ? tdist(e.touches) : 0; }, { passive: true });
+    room.el.addEventListener('touchmove', (e) => {
+      if (!pin || e.touches.length !== 2) return;
+      if (tdist(e.touches) < pin * 0.7) { pin = 0; this.exit(); }
+    }, { passive: true });
     // キーボード：矢印で移動、+ / - で拡大縮小、0 で全体
     this.ui.stage.addEventListener('keydown', (e) => {
       if (e.target !== this.ui.stage) return;
@@ -600,7 +746,7 @@ export class Island {
         ArrowLeft: () => this.pan(c[0], c[1], c[0] + s, c[1]), ArrowRight: () => this.pan(c[0], c[1], c[0] - s, c[1]),
         ArrowUp: () => this.pan(c[0], c[1], c[0], c[1] + s), ArrowDown: () => this.pan(c[0], c[1], c[0], c[1] - s),
         '+': () => this.zoomBy(0.7), '=': () => this.zoomBy(0.7), '-': () => this.zoomBy(1.4), '0': () => this.home(),
-        Escape: () => this.deselect(),
+        Enter: () => { if (this.focus) this.enter(this.placed.indexOf(this.focus)); },
       };
       const f = map[e.key];
       if (f) { e.preventDefault(); this.fly = null; f(); }

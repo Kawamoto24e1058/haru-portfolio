@@ -174,7 +174,7 @@ export function placeAll(t: Terrain, reqs: PlaceReq[], seed: number): Spot[] {
 
 // ---------- 頂点データ ----------
 /**
- * pos(3) col(3) ext(4: 光る窓か, 場所の番号, u, v) grp(4: 根元の x, y, z, 種類)
+ * pos(3) col(3) ext(4: 窓（0 なし・1 いつも灯る・2 夜だけ灯る・3 夜は全体が光る）, 場所の番号, u, v) grp(4: 根元の x, y, z, 種類)
  * 種類は 0〜3 が場所、4 が木、-1 が地面。ズームに合わせて、種類ごとに建物を「生やす」のに使う。
  */
 export class Mesh {
@@ -275,6 +275,7 @@ function tube(m: Mesh, cx: number, y0: number, cz: number, r0: number, r1: numbe
   }
 }
 
+/** top = 屋根の高さ、glow = 周りを明るくする強さ（代表作 1、自己紹介など 0.5、ほか 0） */
 export interface Built { top: number; glow: number }
 
 const WALL_F = hex('#efe4cf');
@@ -319,19 +320,19 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
       return ret(g + 2.3, 1);
     }
     case 'workshop': {
-      box(m, s.x, y0, s.z, 1.5, g - y0 + 0.6, 0.9, rot, hex('#d9d2c3'), 0, id);
+      box(m, s.x, y0, s.z, 1.5, g - y0 + 0.6, 0.9, rot, hex('#d9d2c3'), 2, id);
       roof(m, s.x, g + 0.6, s.z, 1.5, 0.9, 0.45, rot, hex('#5f7f92'), id);
       box(m, s.x - Math.cos(rot) * 0.45, g + 0.6, s.z - Math.sin(rot) * 0.45, 0.18, 0.9, 0.18, rot, hex('#8a7f73'), 0, id);
       return ret(g + 1.5, 0.5);
     }
     case 'school': {
-      box(m, s.x, y0, s.z, 1.6, g - y0 + 0.75, 0.7, rot, hex('#e3dccd'), 0, id);
+      box(m, s.x, y0, s.z, 1.6, g - y0 + 0.75, 0.7, rot, hex('#e3dccd'), 2, id);
       box(m, s.x, g + 0.75, s.z, 0.4, 0.7, 0.4, rot, hex('#e3dccd'), 0, id);
       roof(m, s.x, g + 1.45, s.z, 0.4, 0.4, 0.3, rot, hex('#6a8f5c'), id);
       return ret(g + 1.75, 0.5);
     }
     case 'home': {
-      box(m, s.x, y0, s.z, 1.0, g - y0 + 0.6, 0.8, rot, hex('#ece3d3'), 0, id);
+      box(m, s.x, y0, s.z, 1.0, g - y0 + 0.6, 0.8, rot, hex('#ece3d3'), 2, id);
       roof(m, s.x, g + 0.6, s.z, 1.0, 0.8, 0.5, rot, hex('#b35a44'), id);
       cone(m, s.x + Math.cos(rot) * 0.9, g - 0.05, s.z + Math.sin(rot) * 0.9, 0.3, 0.9, COL.tree[1], rot, 6, id);
       return ret(g + 1.1, 0.5);
@@ -339,7 +340,7 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
     case 'lighthouse': {
       box(m, s.x, y0, s.z, 0.9, g - y0 + 0.2, 0.9, rot, hex('#9a958c'), 0, id);
       tube(m, s.x, g + 0.2, s.z, 0.32, 0.22, 2.2, [hex('#f1eee6'), hex('#c4553b'), hex('#f1eee6'), hex('#c4553b')], id);
-      box(m, s.x, g + 2.4, s.z, 0.34, 0.3, 0.34, 0, hex('#ffd38a'), 0, id);
+      box(m, s.x, g + 2.4, s.z, 0.34, 0.3, 0.34, 0, hex('#ffd38a'), 3, id);
       cone(m, s.x, g + 2.7, s.z, 0.28, 0.35, hex('#3a3f44'), 0, 8, id);
       return ret(g + 3.05, 0.5);
     }
@@ -348,7 +349,7 @@ export function building(m: Mesh, t: Terrain, s: Spot, tier: Tier, style: Style,
       const w = big ? 0.6 : 0.28, d = big ? 0.45 : 0.22, h = big ? 0.5 + r() * 0.2 : 0.16 + r() * 0.1;
       const wall = big ? hex('#bdb6a8') : muted ? hex('#7d7a74') : jit(hex('#c9c1b0'), r, 0.08);
       const rc = big ? hex('#6d7b87') : muted ? hex('#55534f') : ROOF_REPO[Math.floor(r() * ROOF_REPO.length)];
-      box(m, s.x, y0, s.z, w, g - y0 + h, d, rot, wall, 0, id);
+      box(m, s.x, y0, s.z, w, g - y0 + h, d, rot, wall, muted ? 0 : 2, id);
       roof(m, s.x, g + h, s.z, w, d, big ? 0.3 : 0.13, rot, rc, id);
       return ret(g + h + (big ? 0.3 : 0.13));
     }
@@ -373,32 +374,6 @@ export function trees(m: Mesh, t: Terrain, avoid: Spot[], seed: number) {
     n++;
   }
   m.g = [0, 0, 0, -1];
-}
-
-/**
- * 遠くから見たときの、場所の灯り（地面に置く丸い光）と、代表作の光の柱。
- * 丸い光は 中心(3) + (中心からの割合, 強さ) + 向き(2)。半径は描くときに距離に合わせて決める。柱は pos(3) + (高さの割合, 強さ)
- */
-export function lights(list: { x: number; y: number; z: number; top: number; glow: number }[]) {
-  const disc: number[] = [], beam: number[] = [];
-  for (const l of list) {
-    if (!l.glow) continue;
-    const S = 28, y = l.y + 0.6;
-    for (let k = 0; k < S; k++) {
-      const a0 = (k / S) * Math.PI * 2, a1 = ((k + 1) / S) * Math.PI * 2;
-      disc.push(l.x, y, l.z, 0, l.glow, 0, 0, l.x, y, l.z, 1, l.glow, Math.cos(a0), Math.sin(a0), l.x, y, l.z, 1, l.glow, Math.cos(a1), Math.sin(a1));
-    }
-    if (l.glow < 1) continue;
-    const H = 7, w = 0.12;
-    const c = [[-w, -w], [w, -w], [w, w], [-w, w]];
-    for (let i = 0; i < 4; i++) {
-      const [ax, az] = c[i], [bx, bz] = c[(i + 1) % 4];
-      const v = (px: number, py: number, pz: number, tt: number) => beam.push(l.x + px, py, l.z + pz, tt, 1);
-      v(ax, l.top, az, 0); v(bx, l.top, bz, 0); v(bx, l.top + H, bz, 1);
-      v(ax, l.top, az, 0); v(bx, l.top + H, bz, 1); v(ax, l.top + H, az, 1);
-    }
-  }
-  return { disc: new Float32Array(disc), beam: new Float32Array(beam) };
 }
 
 /** 地球儀に貼る、上から見た島の絵（RGBA）。a は陸ほど 1、浅い海ほど少し残す */
