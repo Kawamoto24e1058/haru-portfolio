@@ -54,34 +54,38 @@ function pinnedShot(st: Story, t: Track) {
 // トップ
 // =========================================================
 /**
- * 最初の画面：スクロールすると、本物の画面が「ラフ画 → 設計図 → 本物」と仕上がる（GPU でその場で加工）。
- * 左の一言は最初から読める。段階の説明は「聞く → 形にする → 使われる」。
- * ラフ画・設計図は本物の画面から作った見た目で、当時の下書きではない（画面にも書く）。
+ * 最初の画面：その場で作る架空の島の模型。建物の一つひとつが、これまでに作ったもの。
+ * 代表作は大きく・灯りがともり・真ん中寄りに置かれ、遠くからでも名前が見える（説明せずに目が向くように）。
+ * 近づくと、真ん中の建物の中身が出る。地図を使わない人のために「作品一覧」と、下に普通のページを用意する。
  */
-const RS_STEPS = [
-  { k: '聞く', v: '「時間がかかって不便」', s: 'アルバイト先の焼肉店。シフトは紙に手作業で、完成まで約5日' },
-  { k: '形にする', v: '希望の提出から共有まで、1つのアプリに', s: '約1週間で形に' },
-  { k: '使われる', v: '約10人が、約4か月使っている', s: 'シフトアプリ（実運用）' },
-];
-
 function hero() {
-  const shot = track('shift').shots![0];
-  return `<section class="rs" id="hero" aria-labelledby="hero-h">
-  <div class="rs-stick">
-    <div class="rs-info">
-      <p class="rs-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span><span>${esc(site.roles)}</span></p>
-      <h1 class="rs-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span>実際に使われるアプリにする。</span></h1>
-      <ol class="rs-steps">${RS_STEPS.map((x, i) => `<li class="rs-step" data-i="${i}"><p class="rs-k"><i>${i + 1}</i>${esc(x.k)}</p><p class="rs-v">${esc(x.v)}</p><p class="rs-s">${esc(x.s)}</p></li>`).join('')}</ol>
-      <p class="rs-cta"><a class="btn" href="#work">代表作を見る<span aria-hidden="true">↓</span></a><span class="rs-hint" aria-hidden="true">スクロールすると、右の画面が仕上がります</span></p>
-    </div>
-    <figure class="rs-fig">
-      <div class="rs-view">
-        <img src="${shot.src}" alt="${esc(shot.alt)}" width="${shot.w}" height="${shot.h}" fetchpriority="high" decoding="async">
-        <canvas class="rs-canvas" aria-hidden="true"></canvas>
-      </div>
-      <figcaption class="rs-cap"><span class="rs-bar" aria-hidden="true"><i></i><i></i><i></i></span><span>シフトアプリの実際の画面を、ブラウザの GPU でその場でラフ画・設計図の見た目に変えています（当時の下書きではありません）。<b class="rs-tech" id="rs-tech"></b></span></figcaption>
-    </figure>
+  return `<section class="il" id="hero" aria-labelledby="hero-h">
+  <div class="il-info">
+    <p class="il-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span><span>${esc(site.roles)}</span></p>
+    <h1 class="il-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span>実際に使われるアプリにする。</span></h1>
+    <p class="il-lead">この島の建物は、これまでに作ったものです。近づくと、中身が見えます。</p>
+    <p class="il-go"><a class="btn" href="#work">代表作を読む<span aria-hidden="true">↓</span></a></p>
   </div>
+  <div class="il-stage" tabindex="0" aria-label="作品の島。矢印キーで移動、プラスとマイナスで拡大と縮小、0で全体に戻ります">
+    <canvas class="il-canvas" aria-hidden="true"></canvas>
+    <div class="il-tilt il-tilt--t" aria-hidden="true"></div>
+    <div class="il-tilt il-tilt--b" aria-hidden="true"></div>
+    <div class="il-labels"></div>
+    <aside class="il-card" aria-live="polite" hidden></aside>
+    <div class="il-ui">
+      <p class="il-hint"><span class="il-hint-pc">ドラッグで移動・スクロールで拡大・建物を押すと近づきます</span><span class="il-hint-sp">指で移動・ピンチで拡大・建物を押すと近づきます</span></p>
+      <div class="il-ctrl">
+        <button type="button" class="il-b" data-act="in" aria-label="近づく">＋</button>
+        <button type="button" class="il-b" data-act="out" aria-label="離れる">－</button>
+        <button type="button" class="il-b" data-act="home">全体</button>
+        <button type="button" class="il-b" data-act="list" aria-expanded="false" aria-controls="il-list">作品一覧</button>
+        <button type="button" class="il-b" data-act="new">別の島をつくる</button>
+        <span class="il-seed" id="il-seed"></span>
+      </div>
+    </div>
+    <div class="il-list" id="il-list" hidden></div>
+  </div>
+  <p class="il-fallback">この端末では島を表示できないため、下のページで作品を紹介しています。</p>
   ${memo(siteNotes.hero)}
 </section>`;
 }

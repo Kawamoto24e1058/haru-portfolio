@@ -86,54 +86,108 @@ mark.todo { background: repeating-linear-gradient(-45deg, #FFF3B0 0 6px, #FFE873
 @keyframes memo-in { from { opacity: 0; transform: translateY(6px); } }
 
 /* =========================================================
-   最初の画面：スクロールで、本物の画面が「ラフ画 → 設計図 → 本物」に仕上がる
-   JS がない・演出オフ（.is-static）では、高さを取らずに本物の画面と3つの段階を全部見せる
+   最初の画面：作品の島の模型
+   文字（名前・一言）は HTML のまま、島の上に重ねる。島の上下は少しぼかして模型らしく見せる
+   JS や WebGL2 がない端末（.is-fallback）では、一言だけを普通に見せる
    ========================================================= */
-.rs { position: relative; }
-.rs.is-js { height: 300vh; }
-.rs-stick { width: var(--wrap); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: clamp(28px, 4vw, 64px); align-items: center; padding: 40px 0; }
-.rs.is-js .rs-stick { position: sticky; top: 60px; min-height: calc(100svh - 60px); padding: 24px 0; }
-.rs-who { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: var(--sub); }
-.rs-who b { color: var(--ink); font-size: 15px; letter-spacing: .1em; }
-.rs-h { margin-top: 16px; font-size: clamp(22px, 2.25vw, 34px); line-height: 1.4; word-break: auto-phrase; }
-.rs-h > span { display: block; }
-.rs-steps { margin-top: 24px; list-style: none; padding: 0; display: grid; gap: 6px; }
-.rs-step { padding: 10px 0 10px 16px; border-left: 2px solid var(--line); transition: border-color .3s, opacity .3s; }
-.rs.is-js .rs-step { opacity: .4; }
-.rs.is-js .rs-step.is-on { opacity: 1; border-color: var(--ink); }
-.rs-k { display: flex; align-items: center; gap: 8px; font-size: 12px; letter-spacing: .16em; color: var(--sub); }
-.rs-k i { font-style: normal; display: grid; place-items: center; width: 18px; height: 18px; font-size: 11px; letter-spacing: 0; border: 1px solid currentColor; border-radius: 50%; }
-.rs-v { margin-top: 4px; font-size: clamp(15px, 1.35vw, 18px); font-weight: 700; line-height: 1.5; }
-.rs-s { margin-top: 2px; font-size: 12px; line-height: 1.6; color: var(--sub); }
-.rs-cta { margin-top: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
-.rs-cta .btn span { margin-left: 8px; }
-.rs-hint { font-size: 12px; color: var(--sub); }
-.rs.is-static .rs-hint { display: none; }
+.il { position: relative; height: calc(100svh - 60px); min-height: 560px; overflow: hidden;
+  background: radial-gradient(ellipse 70% 60% at 63% 58%, #22201c 0%, #121212 55%, var(--bg) 85%); }
+.il-info { position: absolute; z-index: 3; left: max(24px, (100% - 1160px) / 2); top: clamp(24px, 6vh, 64px); width: min(34rem, 44%); pointer-events: none; }
+.il-info a, .il-info p { pointer-events: auto; }
+.il-info { transition: opacity .4s, visibility .4s; }
+/* 近づいたら、一言は引っ込めて島の中身を見せる（全体に戻ると出る） */
+.il:has(.il-stage[data-zoom="2"]) .il-info, .il:has(.il-stage[data-zoom="1"]) .il-info { opacity: 0; visibility: hidden; }
+.il-who { display: flex; flex-wrap: wrap; gap: 2px 12px; font-size: 13px; color: var(--sub); }
+.il-who b { color: var(--ink); font-size: 15px; letter-spacing: .1em; }
+.il-h { margin-top: 16px; font-size: clamp(24px, 2.5vw, 38px); line-height: 1.4; word-break: auto-phrase; text-shadow: 0 2px 18px rgba(0, 0, 0, .6); }
+.il-h > span { display: block; }
+.il-lead { margin-top: 16px; font-size: 14px; color: var(--sub); max-width: 22em; }
+.il-go { margin-top: 20px; }
+.il-go .btn span { margin-left: 8px; }
 
-.rs-fig { margin: 0; }
-.rs-view { position: relative; aspect-ratio: 1200 / 750; overflow: hidden; border-radius: 10px; border: 1px solid var(--line); background: #111; }
-.rs-view img, .rs-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-.rs-canvas { opacity: 0; transition: opacity .4s; }
-.rs.is-gpu .rs-canvas { opacity: 1; }
-.rs-cap { margin-top: 10px; display: grid; gap: 8px; font-size: 11px; line-height: 1.6; color: var(--sub); }
-.rs-tech { margin-left: 6px; font-weight: 400; font-family: var(--mono); }
-.rs-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
-.rs-bar i { height: 2px; background: var(--line); transition: background .3s; }
-.rs-bar i.is-on, .rs.is-static .rs-bar i { background: var(--ink); }
+.il-stage { position: absolute; inset: 0; outline-offset: -3px; }
+.il-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+.il-stage.is-drag .il-canvas { cursor: grabbing; }
+.il-tilt { position: absolute; left: 0; right: 0; height: 24%; pointer-events: none; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.il-tilt--t { top: 0; mask-image: linear-gradient(#000, transparent); -webkit-mask-image: linear-gradient(#000, transparent); }
+.il-tilt--b { bottom: 0; mask-image: linear-gradient(transparent, #000); -webkit-mask-image: linear-gradient(transparent, #000); }
+
+/* 建物の名前。中心が建物の上に来るよう、自分の幅の半分だけ左へ、高さぶん上へずらす */
+.il-labels { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
+.il-lb { position: absolute; left: 0; top: 0; translate: -50% calc(-100% - 8px); display: none; pointer-events: auto; cursor: pointer;
+  padding: 3px 9px; border: 1px solid var(--line); border-radius: 4px; background: rgba(10, 10, 11, .78); color: var(--ink);
+  font-size: 12px; line-height: 1.45; text-align: center; white-space: nowrap; animation: il-in .3s var(--ease); }
+.il-lb.is-on { display: block; }
+.il-lb small { display: block; font-size: 10.5px; color: var(--sub); }
+.il-lb:hover, .il-lb.is-focus { border-color: var(--ink); }
+.il-lb--featured { padding: 6px 12px; font-size: 14.5px; font-weight: 700; color: #FFE2B5; border-color: rgba(255, 196, 120, .5); }
+.il-lb--featured small { color: #E2C8A2; font-weight: 400; }
+.il-lb--featured::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1px; height: 8px; background: rgba(255, 196, 120, .6); }
+.il-lb--repo { font: 11px/1.4 var(--mono); color: var(--sub); padding: 2px 6px; }
+.il-lb--repo small { display: none; }
+@keyframes il-in { from { opacity: 0; } }
+
+/* 近づいたときに出る中身 */
+.il-card { position: absolute; z-index: 4; right: max(24px, (100% - 1160px) / 2); bottom: 84px; width: min(380px, 100% - 48px); max-height: calc(100% - 120px); overflow: auto;
+  padding: 18px 18px 20px; border: 1px solid var(--line); border-radius: 8px; background: rgba(14, 14, 16, .94);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); animation: il-card .35s var(--ease); }
+@keyframes il-card { from { opacity: 0; transform: translateY(10px); } }
+.il-close { position: absolute; right: 8px; top: 6px; width: 32px; height: 32px; border: 0; background: none; font-size: 20px; color: var(--sub); cursor: pointer; }
+.il-c img { width: 100%; height: auto; border-radius: 4px; border: 1px solid var(--line); margin-bottom: 14px; }
+.il-c-k { font-size: 11px; letter-spacing: .12em; color: var(--sub); padding-right: 28px; }
+.il-c-q { margin-top: 6px; font-size: 13px; }
+.il-c-t { margin-top: 6px; font-size: 20px; line-height: 1.4; }
+.il-c-d { margin-top: 8px; font-size: 14px; line-height: 1.75; }
+.il-c-n { margin-top: 8px; font-size: 13px; color: var(--sub); line-height: 1.7; }
+.il-c-l { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 8px 16px; font-size: 14px; }
+.il-c-badges { margin-top: 12px; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--sub); }
+.il-c-badges li::before { content: '・'; }
+.il-c-go { margin-top: 16px; min-height: 42px; }
+.il-c--r .il-c-t { font-family: var(--mono); font-size: 17px; word-break: break-all; }
+
+/* 操作 */
+.il-ui { position: absolute; z-index: 4; left: max(24px, (100% - 1160px) / 2); right: 24px; bottom: 20px; display: grid; gap: 8px; pointer-events: none; }
+.il-hint { font-size: 12px; color: var(--sub); text-shadow: 0 1px 8px #000; }
+.il-hint-sp { display: none; }
+@media (pointer: coarse) { .il-hint-pc { display: none; } .il-hint-sp { display: inline; } }
+.il-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; pointer-events: auto; width: fit-content; }
+.il-b { min-height: 36px; min-width: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 4px; background: rgba(10, 10, 11, .8); font-size: 13px; cursor: pointer; }
+.il-b:hover, .il-b[aria-expanded="true"] { border-color: var(--ink); }
+.il-seed { margin-left: 6px; font: 11px var(--mono); color: var(--sub); }
+.il-list { position: absolute; z-index: 5; left: max(24px, (100% - 1160px) / 2); bottom: 72px; width: min(440px, 100% - 48px); max-height: calc(100% - 120px); overflow: auto;
+  padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: rgba(14, 14, 16, .96); }
+.il-list-h { margin: 10px 0 4px; font-size: 11px; letter-spacing: .14em; color: var(--sub); }
+.il-list-h:first-child { margin-top: 0; }
+.il-list-ul { display: grid; gap: 2px; }
+.il-list-ul button { width: 100%; padding: 6px 4px; border: 0; background: none; text-align: left; cursor: pointer; font-size: 14px; }
+.il-list-ul button:hover { text-decoration: underline; }
+.il-list-ul--repo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.il-list-ul--repo button { font: 12px var(--mono); color: var(--sub); padding: 3px 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.il-fallback { display: none; }
+.il:not(.is-js) .il-stage { display: none; }
+.il.is-fallback { height: auto; min-height: 0; padding: 48px 0 32px; }
+.il.is-fallback .il-info { position: static; width: var(--wrap); margin: 0 auto; }
+.il.is-fallback .il-fallback { display: block; width: var(--wrap); margin: 16px auto 0; font-size: 13px; color: var(--sub); }
 
 @media (max-width: 900px) {
-  .rs-stick { grid-template-columns: 1fr; gap: 16px; align-content: center; }
-  .rs.is-js .rs-stick { top: 60px; padding: 12px 0; }
-  .rs-who span:last-child { display: none; }
-  .rs-h { font-size: 22px; margin-top: 8px; }
-  .rs-steps { margin-top: 12px; }
-  /* 小さい画面では、今の段階だけを出す */
-  .rs.is-js .rs-step { display: none; }
-  .rs.is-js .rs-step.is-on { display: block; }
-  .rs-cta { margin-top: 12px; }
-  .rs-hint { display: none; }
-  .rs-fig { order: -1; }
+  .il:has(.il-stage[data-zoom]) .il-info { opacity: 1; visibility: visible; }
+  /* スマホ：文字は島の上ではなく上に置き、島は画面の 2/3 ほど。島の外を触ればページを送れる */
+  .il { height: auto; min-height: 0; display: flex; flex-direction: column; }
+  .il-info { position: static; width: auto; padding: 20px 20px 12px; }
+  .il-who span:last-child { display: none; }
+  .il-h { font-size: 22px; margin-top: 8px; }
+  .il-lead { margin-top: 8px; font-size: 13px; }
+  .il-go { margin-top: 12px; }
+  .il-stage { position: relative; height: 66svh; min-height: 420px; }
+  .il-ui { left: 12px; right: 12px; bottom: 12px; }
+  .il-card { left: 10px; right: 10px; bottom: 10px; width: auto; max-height: 62%; padding: 14px; }
+  .il-c img { max-height: 120px; object-fit: cover; object-position: top; }
+  .il-list { left: 10px; right: 10px; bottom: 64px; width: auto; max-height: 70%; }
+  .il-b { min-height: 40px; }
+  .il-stage:has(.il-card.is-on) .il-ui { display: none; }
 }
+.motion-off .il-lb, .motion-off .il-card { animation: none; }
 
 /* ---------- できること ---------- */
 .skills { width: var(--wrap); margin: 0 auto; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 48px; }

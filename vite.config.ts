@@ -84,7 +84,24 @@ function sitePages(): Plugin {
   };
 }
 
+/**
+ * 非公開扱いの名前（hidden_names）を、ブラウザに送る JS に入れない。
+ * 名前を null に置き換え、一覧そのものも空にする（ビルド時に HTML を作る側は元のデータを使う）。
+ */
+function hideNames(): Plugin {
+  return {
+    name: 'hide-names',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!id.replace(/\?.*$/, '').endsWith('/src/data/dots.json')) return null;
+      const d = JSON.parse(code) as { public: [string, string][]; hidden_names: string[]; private: unknown[] };
+      const hidden = new Set(d.hidden_names);
+      return { code: JSON.stringify({ ...d, public: d.public.map(([n, date]) => [hidden.has(n) ? null : n, date]), hidden_names: [] }), map: null };
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [sitePages()],
+  plugins: [hideNames(), sitePages()],
   build: { target: 'es2020', cssCodeSplit: false, modulePreload: { polyfill: false } },
 });

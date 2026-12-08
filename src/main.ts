@@ -1,71 +1,140 @@
 import './styles/main.css';
 import { Band } from './lib/band';
-import { RANGE_DAYS, buildDots } from './lib/dots';
+import { RANGE_DAYS, buildDots, dotDate, dotLabel } from './lib/dots';
+import { type Item, Island } from './lib/island';
+import { stories, tracks } from './content/data';
 import { isMotionOff, onMotion, setMotionOff } from './lib/motion';
 import { initialQuality, onQuality } from './lib/perf';
-import { type Resolver, createResolver } from './lib/resolve';
 
 initialQuality();
 const page = document.body.dataset.page;
 const root = document.documentElement;
 
-// ---------- 最初の画面：スクロールで「ラフ画 → 設計図 → 本物」に仕上がる ----------
-function initResolve() {
-  const sec = document.querySelector<HTMLElement>('.rs');
-  const canvas = sec?.querySelector<HTMLCanvasElement>('.rs-canvas');
-  if (!sec || !canvas) return;
-  const steps = [...sec.querySelectorAll<HTMLElement>('.rs-step')];
-  const bars = [...sec.querySelectorAll<HTMLElement>('.rs-bar i')];
-  const tech = document.getElementById('rs-tech');
-  // スクロールの進み具合（0〜1）。最後の少しは、本物のまま止めて見せる
-  const progress = () => {
-    const r = sec.getBoundingClientRect();
-    const span = sec.offsetHeight - innerHeight;
-    return span > 0 ? Math.min(1, Math.max(0, -r.top / (span * 0.82))) : 1;
-  };
-  const mark = (p: number) => {
-    const k = p < 0.28 ? 0 : p < 0.78 ? 1 : 2;
-    steps.forEach((x, i) => x.classList.toggle('is-on', i === k));
-    bars.forEach((x, i) => x.classList.toggle('is-on', i <= k));
-  };
-  if (isMotionOff()) { sec.classList.add('is-static'); return; }
-  sec.classList.add('is-js');
-  mark(progress());
-  addEventListener('scroll', () => mark(progress()), { passive: true });
+// ---------- 最初の画面：作品の島 ----------
+const h = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', txt = '') => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (txt) {
+    // "TODO:" は［要入力］の目印付きで出す（ページの他の所と同じ）
+    if (txt.startsWith('TODO:')) { const m = document.createElement('mark'); m.className = 'todo'; m.textContent = `［要入力］${txt.slice(5)}`; e.append(m); }
+    else e.textContent = txt;
+  }
+  return e;
+};
+const extLink = (href: string, label: string) => {
+  const a = h('a', 'il-ext', label);
+  a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+  a.append(h('span', 'vh', '（新しいタブで開きます）'));
+  return a;
+};
 
-  let r: Resolver | null = null;
-  const swap = (n: Resolver | null) => {
-    r = n;
-    if (!r) { sec.classList.remove('is-gpu'); return; }
-    if (tech) tech.textContent = `描画：${r.kind}`;
-    kick();
-  };
-  let kick = () => {};
-  createResolver(canvas, canvas.previousElementSibling!.getAttribute('src')!, swap).then((first) => {
-    r = first;
-    if (!r || isMotionOff()) return;
-    if (tech) tech.textContent = `描画：${r.kind}`;
-    sec.classList.add('is-gpu');
-    let visible = true;
-    let raf = 0;
-    const t0 = performance.now();
-    // ラフ画の線を震わせるため、ラフ画が見えている間だけ描き続ける。ほかはスクロールした時だけ
-    const loop = (now: number) => {
-      raf = 0;
-      if (!visible || document.hidden) return;
-      if (!r) return;
-      const p = progress();
-      r.draw(p, (now - t0) / 1000);
-      if (p < 0.55) raf = requestAnimationFrame(loop);
-    };
-    kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
-    new IntersectionObserver((en) => { visible = en[0].isIntersecting; if (visible) kick(); }).observe(sec);
-    addEventListener('scroll', kick, { passive: true });
-    addEventListener('resize', () => { r?.resize(); kick(); });
-    document.addEventListener('visibilitychange', kick);
-    onMotion((off) => { if (off) { sec.classList.remove('is-js', 'is-gpu'); sec.classList.add('is-static'); } });
-    kick();
-  });
+function islandItems(): Item[] {
+  const items: Item[] = [];
+  for (const st of stories) {
+    const t = tracks.find((x) => x.slug === st.slug)!;
+    items.push({
+      key: st.slug, tier: 'featured', title: t.title, sub: t.badges.slice(0, 2).join('・'),
+      card: () => {
+        const box = h('div', 'il-c il-c--f');
+        const shot = t.shots?.[0];
+        if (shot) { const img = h('img'); img.src = shot.src; img.alt = shot.alt; img.width = shot.w; img.height = shot.h; img.decoding = 'async'; box.append(img); }
+        box.append(h('p', 'il-c-k', `CASE ${st.no}・${st.triggerLabel}`), h('p', 'il-c-q', st.trigger), h('h2', 'il-c-t', t.title), h('p', 'il-c-d', t.lead));
+        const ul = h('ul', 'il-c-badges');
+        for (const b of [...t.badges, ...(t.made ? [`形になるまで ${t.made}`] : [])]) ul.append(h('li', '', b));
+        const a = h('a', 'btn il-c-go', 'ケーススタディを読む');
+        a.href = `/work/${st.slug}/`;
+        box.append(ul, a);
+        return box;
+      },
+    });
+  }
+  // 作品として載せたものは、小さな制作物の側に重ねて出さない
+  const shown = new Set<string>();
+  for (const t of tracks) for (const l of t.links) { const m = l.href.match(/github\.com\/Kawamoto24e1058\/([^/]+)/); if (m) shown.add(m[1]); }
+  for (const t of tracks.filter((x) => !x.sections)) {
+    items.push({
+      key: t.slug ?? t.id, tier: 'work', title: t.title,
+      card: () => {
+        const box = h('div', 'il-c');
+        box.append(h('p', 'il-c-k', t.plain ? '依頼案件' : 'ほかの作品'), h('h2', 'il-c-t', t.title), h('p', 'il-c-d', t.lead));
+        if (t.note) box.append(h('p', 'il-c-n', t.note));
+        const links = h('p', 'il-c-l');
+        for (const l of t.links) links.append(l.href === 'PREPARING' ? h('span', 'muted', `${l.label}は準備中`) : extLink(l.href, l.label));
+        if (links.childElementCount) box.append(links);
+        return box;
+      },
+    });
+  }
+  for (const d of buildDots()) {
+    if (d.name && shown.has(d.name)) continue;
+    const label = dotLabel(d);
+    items.push({
+      key: d.name ?? `${d.kind}-${d.date}`, tier: 'repo', title: label, sub: d.date.replaceAll('-', '.'), muted: d.kind !== 'public',
+      card: () => {
+        const box = h('div', 'il-c il-c--r');
+        box.append(h('p', 'il-c-k', d.kind === 'public' ? '公開リポジトリ' : '名前は出していない制作物'), h('h2', 'il-c-t', label), h('p', 'il-c-n', `作った日：${dotDate(d)}`));
+        if (d.url) { const p = h('p', 'il-c-l'); p.append(extLink(d.url, 'GitHub で見る')); box.append(p); }
+        return box;
+      },
+    });
+  }
+  return items;
+}
+
+function initIsland() {
+  const sec = document.querySelector<HTMLElement>('.il');
+  const stage = sec?.querySelector<HTMLElement>('.il-stage');
+  if (!sec || !stage) return;
+  const items = islandItems();
+  const seedEl = document.getElementById('il-seed');
+  let island: Island;
+  try {
+    island = new Island({
+      stage,
+      canvas: stage.querySelector('canvas')!,
+      labels: stage.querySelector('.il-labels')!,
+      card: stage.querySelector('.il-card')!,
+      onSeed: (n) => { if (seedEl) seedEl.textContent = `島 No.${n}`; },
+    }, items);
+  } catch {
+    sec.classList.add('is-fallback');
+    return;
+  }
+  sec.classList.add('is-js');
+  const q = Number(new URLSearchParams(location.search).get('seed'));
+  const fresh = () => 1 + Math.floor(Math.random() * 99999);
+  island.build(Number.isInteger(q) && q > 0 && q < 1e6 ? q : fresh());
+
+  // 作品一覧（地図を使わずに探す人のため）
+  const list = stage.querySelector<HTMLElement>('.il-list')!;
+  const listBtn = stage.querySelector<HTMLButtonElement>('[data-act="list"]')!;
+  const groups: [string, Item['tier']][] = [['代表作', 'featured'], ['ほかの作品', 'work'], ['小さな制作物', 'repo']];
+  for (const [name, tier] of groups) {
+    list.append(h('p', 'il-list-h', name));
+    const ul = h('ul', `il-list-ul il-list-ul--${tier}`);
+    items.forEach((it, k) => {
+      if (it.tier !== tier) return;
+      const b = h('button', '', it.title);
+      b.type = 'button';
+      b.addEventListener('click', () => { toggleList(false); island.select(k); });
+      const li = h('li'); li.append(b); ul.append(li);
+    });
+    list.append(ul);
+  }
+  const toggleList = (on: boolean) => { list.hidden = !on; listBtn.setAttribute('aria-expanded', String(on)); };
+  stage.querySelectorAll<HTMLButtonElement>('[data-act]').forEach((b) => b.addEventListener('click', () => {
+    const act = b.dataset.act;
+    if (act === 'in') island.zoomBy(0.6);
+    else if (act === 'out') island.zoomBy(1.6);
+    else if (act === 'home') island.home(!isMotionOff());
+    else if (act === 'list') toggleList(Boolean(list.hidden));
+    else if (act === 'new') {
+      const n = fresh();
+      island.build(n);
+      history.replaceState(null, '', `?seed=${n}${location.hash}`);
+    }
+  }));
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && !list.hidden) toggleList(false); });
 }
 
 // ---------- 作品の画面に、設計メモの番号を置く ----------
@@ -110,7 +179,7 @@ function startBand(canvas: HTMLCanvasElement, tip: HTMLElement) {
 }
 
 if (page === 'home') {
-  initResolve();
+  initIsland();
   initBand();
 }
 initPins();

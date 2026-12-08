@@ -27,8 +27,9 @@ export const RANGE_DAYS = toDay(RANGE_END);
 export function buildDots(): Dot[] {
   const hidden = new Set(raw.hidden_names);
   const list: Dot[] = [];
-  for (const [name, date] of raw.public as [string, string][]) {
-    if (hidden.has(name)) list.push({ kind: 'hidden', date, approx: false, day: toDay(date) });
+  // ブラウザ向けのビルドでは、非公開扱いの名前は null になっている（vite.config.ts の hideNames）
+  for (const [name, date] of raw.public as [string | null, string][]) {
+    if (!name || hidden.has(name)) list.push({ kind: 'hidden', date, approx: false, day: toDay(date) });
     else list.push({ kind: 'public', name, date, approx: false, url: GH + name, day: toDay(date) });
   }
   for (const p of raw.private) list.push({ kind: 'private', date: p.date, approx: p.approx, day: toDay(p.date) });
