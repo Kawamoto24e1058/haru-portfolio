@@ -38,7 +38,7 @@ const ENTER = [6, 6, 4.2, 3.6];
 /** 窓の高さが画面の高さの何倍になったら中に入るか（少しはみ出すくらい） */
 const FILL = 1.15;
 /** 窓の灯りの色（昼・夜）。シェーダーの入口の窓と同じ */
-const WIN_DAY = [0.98, 0.86, 0.62], WIN_NIGHT = [1, 0.78, 0.46];
+const WIN_DAY = [0.62, 0.6, 0.58], WIN_NIGHT = [1, 0.78, 0.46];
 /** 明るくする場所の数の上限（シェーダーの配列の大きさ） */
 const SPOTS = 8;
 
@@ -69,7 +69,7 @@ vec3 nudge(vec3 c,vec3 p){
 const LIT_FS = `#version 300 es
 precision highp float;
 in vec3 vPos, vColS; flat in vec3 vCol; flat in vec2 vInfo; in vec2 vUv;
-uniform vec3 uSun, uSunC, uAmb, uMoon, uMoonC, uEye, uFog, uWater; uniform vec2 uFogR; uniform float uT, uFocus, uSmooth;
+uniform vec3 uSun, uSunC, uAmb, uMoon, uMoonC, uEye, uFog, uWater, uEntry; uniform vec2 uFogR; uniform float uT, uFocus, uSmooth;
 ${SPOT_GLSL}
 out vec4 o;
 void main(){
@@ -79,19 +79,21 @@ void main(){
   if(vPos.y<0.) c=mix(c,uWater*.35,clamp(.25-vPos.y*.3,0.,1.));
   // 窓：1 いつも灯る（夜は強く）、2 夜だけ灯る、3 夜は面ごと光る（灯台）
   float e=vInfo.x;
-  if(e>3.5){
-    // 入口の窓：枠の内側が灯る（昼は室内の明かり、夜は暖かい灯り）
-    float fr=step(.12,vUv.x)*step(vUv.x,.88)*step(.1,vUv.y)*step(vUv.y,.9);
-    c=mix(c,mix(vec3(.98,.86,.62),vec3(1.,.78,.46),uNight),fr);
-  } else if(e>.5){
+  if(e>.5){
     vec3 warm=vec3(1.,.74,.38);
     if(e>2.5) c=mix(c,warm*1.7,uNight*.9);
     else {
       vec2 g=fract(vUv*vec2(6.,6.5));
       float w=step(.3,g.x)*step(g.x,.7)*step(.28,g.y)*step(g.y,.72)*step(.12,vUv.y);
       float fl=.82+.18*sin(uT*1.4+vInfo.y*2.3+floor(vUv.x*6.)*1.9+floor(vUv.y*6.5));
-      // 夜だけ灯る窓は、ところどころ消えている
-      float on=e<1.5?1.:uNight*step(.35,fract(sin(dot(floor(vUv*vec2(6.,6.5))+vInfo.y,vec2(12.99,78.23)))*43758.5));
+      // 夜だけ灯る窓は、ところどころ消えている。入ろうとしている窓は、夜なら必ず灯っている
+      vec2 cell=floor(vUv*vec2(6.,6.5));
+      float ent=step(abs(vInfo.y-uEntry.x),.5)*step(abs(cell.x-uEntry.y),.5)*step(abs(cell.y-uEntry.z),.5);
+      float on=e<1.5?1.:uNight*max(step(.35,fract(sin(dot(cell+vInfo.y,vec2(12.99,78.23)))*43758.5)),ent);
+      // 入ろうとしている窓は揺らがせない（画面を満たす色と ぴったり合わせるため）
+      fl=mix(fl,.92,ent);
+      // 灯っていない窓はガラスの色（昼の家にも窓が見えるように）
+      c=mix(c,c*vec3(.5,.56,.66),w*(1.-on));
       c=mix(c,warm*mix(1.15,1.45,uNight)*fl,w*on*(e<1.5?mix(.75,1.,uNight):1.));
     }
   }
@@ -517,16 +519,27 @@ export class Island {
   }
 
   // ---------- 建物の中 ----------
-  /** 画面を満たす色：入口の窓の灯り（時刻で変わる）。中の画面は、灯りに建物の屋根の色を混ぜ、文字が読める濃さにしたもの */
-  private setVeilColor(p: Placed) {
-    const n = this.sky.night;
-    const light = WIN_DAY.map((c, i) => mix1(c, WIN_NIGHT[i], n));
-    const room = light.map((c, i) => mix1(c, p.col[i], 0.72));
+  /**
+   * 画面を満たす色：入ろうとしている窓が、いま画面に描かれている色そのもの（描いた直後に画面の真ん中を読む）。
+   * 読めるまでは、時刻からのおおよその色。中の画面は、その色に建物の屋根の色を混ぜ、文字が読める濃さにしたもの
+   */
+  private setVeilColor(p: Placed, seen?: number[]) {
+    const light = seen ?? WIN_DAY.map((c, i) => mix1(c, WIN_NIGHT[i], this.sky.night));
+    const room = light.map((c, i) => mix1(c, p.col[i], 0.6));
     const lum = 0.2126 * room[0] + 0.7152 * room[1] + 0.0722 * room[2];
     const f = Math.min(1, 0.3 / Math.max(lum, 1e-3));
-    const css = (c: number[]) => `rgb(${c.map((v) => Math.round(v * 255)).join(' ')})`;
+    const css = (c: number[]) => `rgb(${c.map((v) => Math.round(Math.min(1, v) * 255)).join(' ')})`;
     this.room.el.style.setProperty('--veil-c', css(light));
     this.room.el.style.setProperty('--room-c', css(room.map((v) => v * f)));
+  }
+  private px = new Uint8Array(4);
+  /** 窓が画面の真ん中に来ていて、まだ色が満ちはじめる前なら、その色を読んでおく */
+  private sampleVeil() {
+    const ap = this.approach;
+    if (!ap || this.inside || this.veil > 0.12 || this.nearW(ap) < 0.6) return;
+    const gl = this.gl;
+    gl.readPixels(gl.drawingBufferWidth >> 1, gl.drawingBufferHeight >> 1, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, this.px);
+    this.setVeilColor(ap, [this.px[0] / 255, this.px[1] / 255, this.px[2] / 255]);
   }
   /** 画面を満たす色の濃さを、いまの距離に合わせる */
   private applyVeil() {
@@ -662,6 +675,8 @@ export class Island {
     gl.uniform3f(this.lit.u('uMoon'), 0.36, 0.78, -0.5);
     gl.uniform3fv(this.lit.u('uMoonC'), sky.moon);
     gl.uniform1f(this.lit.u('uFocus'), this.focus ? this.focus.id : -1);
+    const ap = this.approach;
+    gl.uniform3f(this.lit.u('uEntry'), ap ? ap.id : -1, ap ? ap.win.cell[0] : -1, ap ? ap.win.cell[1] : -1);
     gl.uniform1fv(this.lit.u('uGrow'), this.grow);
     for (const [g, sm] of [[this.geo.terrain, 1], [this.geo.props, 0]] as const) {
       if (!g) continue;
@@ -680,6 +695,7 @@ export class Island {
     }
     gl.bindVertexArray(null);
     gl.depthMask(true);
+    this.sampleVeil();
   }
 
   /** 名前の札を建物の上に合わせ、見えている建物だけに出す */
