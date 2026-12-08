@@ -28,7 +28,10 @@ export interface Item {
 
 // ---------- 見え方の段階（カメラの距離） ----------
 /** この距離より近づくと、その種類の建物が生えはじめる。featured, section, work, repo, 木 */
-const SHOW = [95, 95, 34, 17, 60];
+/** 建物が建ってくる距離。代表作と自己紹介などは、いちばん遠くからでも建っている（名前は出さない） */
+const SHOW = [1e4, 1e4, 34, 17, 60];
+/** 名前の札を出す距離 */
+const LBL = [95, 95, 34, 17, 60];
 /** この距離より近いと、真ん中の場所の中身を自動で出す */
 const AUTO = [17, 16, 10, 7];
 /** 選んだときに寄る距離 */
@@ -130,9 +133,23 @@ void main(){
     vec3 ns=normalize(vec3(hAt(x-vec2(e,0.))-hAt(x+vec2(e,0.)),2.*e,hAt(x-vec2(0.,e))-hAt(x+vec2(0.,e))));
     // 遠くでは面の角を消して、なめらかに（三角形のざらつきが見えないように）
     n=normalize(mix(n,ns,mix(.78,1.,smoothstep(25.,90.,ed))));
-    base=landCol(x,vPos.y,length(ns.xz)/max(ns.y,.05));
-    // 細かなむら：画素より細かい模様はちらつくので、画面上の大きさに合わせて薄める
+    float sl=length(ns.xz)/max(ns.y,.05);
+    base=landCol(x,vPos.y,sl);
     float fw=length(fwidth(x));
+    // 起伏の細部：格子（約0.46）より細かい尾根やひだを、ノイズで足す。高い所・急な所ほど荒く。
+    // 画面上で画素より細かくなる段は、ちらつかないように消す
+    float rug=(.25+.75*smoothstep(1.,5.,vPos.y))*smoothstep(-.1,.4,vPos.y)*(.5+.5*smoothstep(.3,1.2,sl));
+    float o1=1.-smoothstep(.25,.9,fw*1.1), o2=1.-smoothstep(.25,.9,fw*2.3), o3=1.-smoothstep(.25,.9,fw*4.8);
+    vec2 dx=vec2(.08,0.);
+    #define DH(p) (vn((p)*1.1)*.5*o1+vn((p)*2.3+7.)*.27*o2+vn((p)*4.8+13.)*.14*o3)
+    float d0=DH(x);
+    vec2 gd=vec2(DH(x+dx.xy)-d0,DH(x+dx.yx)-d0)/.08*rug*.42;
+    n=normalize(n-vec3(gd.x,0.,gd.y)*n.y);
+    // 尾根は明るく、谷は暗く（大きな地形の凹凸を、遠くからでも読めるように）
+    float ce=1.4;
+    float lap=hAt(x+vec2(ce,0.))+hAt(x-vec2(ce,0.))+hAt(x+vec2(0.,ce))+hAt(x-vec2(0.,ce))-4.*hAt(x);
+    base*=clamp(1.-lap*.16*smoothstep(-.2,.3,vPos.y),.7,1.18);
+    // 細かなむら：画素より細かい模様はちらつくので、画面上の大きさに合わせて薄める
     float near=1.-smoothstep(6.,40.,ed);
     base*=.92+.16*vn(x*1.3)+.1*(vn(x*4.3)-.5)*(1.-smoothstep(.08,.3,fw))+near*(.16*(vn(x*7.)-.5)+.1*(vn(x*23.)-.5));
   } else {
@@ -214,7 +231,8 @@ void main(){
   float fm=(1.-smoothstep(wv*.5,wv,dep))*(.55+.45*vn(vP.xz*9.-uT*.4))*(1.-smoothstep(25.,90.,ed));
   c=mix(c,vec3(.95,.97,.97)*(uAmb*1.3+uSunC*.75),fm*.6); a=mix(a,.9,fm*.6);
   // 地形の外（下に何もない所）は、地形の上の海と同じ見た目になるように塗りつぶす
-  float e=smoothstep(${(R * 0.8).toFixed(1)},${(R * 0.97).toFixed(1)},max(abs(vP.x),abs(vP.z)));
+  // 斜めから見ると、海の下の海底は地形の端より外に見えてしまう。端に近づく前に、海を不透明にしておく
+  float e=smoothstep(${(R * 0.66).toFixed(1)},${(R * 0.88).toFixed(1)},max(abs(vP.x),abs(vP.z)));
   vec3 pre=mix(c*a,uWater*a+uWater*.35*(1.-a),e); a=mix(a,1.,e); c=pre/a;
   c=nudge(c,vP);
   float f=smoothstep(uFogR.x,uFogR.y,distance(vP,uEye));
@@ -621,7 +639,7 @@ export class Island {
     const span = Math.max(x1 - x0, (z1 - z0) * (this.W / this.H), 10) + 14;
     const d = span / (2 * Math.tan(FOV / 2) * Math.min(1, this.W / this.H));
     this.selected = null;
-    this.flyTo((x0 + x1) / 2, (z0 + z1) / 2, Math.min(SHOW[TIER_NO[tier]] * 0.6, Math.max(NEAR[TIER_NO[tier]], d)));
+    this.flyTo((x0 + x1) / 2, (z0 + z1) / 2, Math.min(LBL[TIER_NO[tier]] * 0.6, Math.max(NEAR[TIER_NO[tier]], d)));
   }
   index(key: string) { return this.items.findIndex((i) => i.key === key); }
 
@@ -925,7 +943,7 @@ export class Island {
   /** 名前の札を建物の上に合わせ、見えている建物だけに出す */
   private layout() {
     const z = this.vd;
-    this.ui.stage.dataset.zoom = z > SHOW[0] * 0.8 ? '0' : z > SHOW[2] * 0.8 ? '1' : '2';
+    this.ui.stage.dataset.zoom = z > LBL[0] * 0.8 ? '0' : z > SHOW[2] * 0.8 ? '1' : '2';
     const c = [this.W / 2, this.H / 2];
     const md = Math.min(this.W, this.H);
     let near: Placed | null = null, nd = md * 0.17;
@@ -935,12 +953,10 @@ export class Island {
     const order = this.focus ? [this.focus, ...this.placed.filter((q) => q !== this.focus)] : this.placed;
     for (const p of order) {
       const g = this.grow[p.t];
-      // 遠くて建物がまだ建っていなくても、代表作と自己紹介などは、地図の印として場所と名前を出す
-      const far = p.t <= 1 && g <= 0.55;
-      const s = g > 0 && !far ? this.screen(p.spot.x, p.spot.y + (p.top + 0.1 - p.spot.y) * g, p.spot.z) : far ? this.screen(p.spot.x, Math.max(0, p.spot.y), p.spot.z) : null;
+      const s = g > 0 ? this.screen(p.spot.x, p.spot.y + (p.top + 0.1 - p.spot.y) * g, p.spot.z) : null;
       const inView = !!s && s[0] > -40 && s[0] < this.W + 40 && s[1] > -20 && s[1] < this.H + 60;
-      if (p.label.classList.contains('is-far') !== far) { p.label.classList.toggle('is-far', far); p.size = undefined; }
-      let on = inView && (g > 0.55 || far);
+      // 名前は、近づいてから出す（遠くでは言葉で示さず、建物の大きさと明るさで目が向くようにする）
+      let on = inView && g > 0.55 && z < LBL[p.t];
       if (on && p.t === 3 && s) on = Math.hypot(s[0] - c[0], s[1] - c[1]) < md * 0.45;
       if (p === this.focus && s) on = true;
       if (on && s) {

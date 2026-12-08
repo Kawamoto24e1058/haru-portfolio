@@ -138,20 +138,6 @@ html.has-map .il-lead { margin-top: 8px; font-size: 13px; }
 .il-lb--repo { font: 11px/1.4 var(--mono); color: var(--sub); padding: 2px 6px; }
 .il-lb--repo small { display: none; }
 @keyframes il-in { from { opacity: 0; translate: -50% calc(-100% - 2px); } }
-/* 遠くから見たときの印：名前だけの小さな札と、場所を示す点 */
-.il-lb.is-far { padding: 3px 9px; font-size: 12.5px; }
-.il-lb.is-far small, .il-lb.is-far .il-lb-in { display: none; }
-.il-lb.is-far::after { top: calc(100% + 4px); width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px rgba(10, 10, 11, .55); }
-.il-lb--featured.is-far { font-size: 13.5px; }
-.il-lb--featured.is-far::after { background: #FFC478; box-shadow: 0 0 0 2px rgba(10, 10, 11, .55), 0 0 10px 2px rgba(255, 196, 120, .55); }
-/* 凡例（地図のときだけ） */
-.il-legend { display: none; }
-html.has-map .il-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: 12px; color: var(--sub); }
-.il-lg { display: inline-flex; align-items: center; gap: 6px; }
-.il-lg::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--ink); }
-.il-lg--f { color: #FFE2B5; }
-.il-lg--f::before { background: #FFC478; box-shadow: 0 0 8px 1px rgba(255, 196, 120, .6); }
-.il-lg--w::before { width: 6px; height: 6px; background: transparent; border: 1px solid var(--sub); }
 
 /* 建物の中：近づくほど画面がその建物の色で満ち（濃さは JS が距離に合わせる）、満ちきったら同じ色の上に中身が出る */
 .il-room { position: absolute; z-index: 8; inset: 0; overflow: auto; overscroll-behavior: contain; touch-action: pan-y; outline: none;
