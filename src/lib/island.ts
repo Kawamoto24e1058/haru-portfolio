@@ -98,12 +98,13 @@ void main(){
   float a; vec3 c;
   if(uBeam>.5){ a=pow(1.-vB.x,1.6)*(.3+.12*sin(uT*1.5)); c=vec3(1.,.78,.45); }
   else {
+    // 控えめに：小さな灯りと、ときどき広がる薄い輪。気づく人は気づく程度
     float t=vB.x, hot=step(.9,vB.y);
-    float core=exp(-t*t*60.)*1.4+exp(-t*t*9.)*.35;
-    float ph=fract(uT*.42+vPh), ph2=fract(uT*.42+vPh+.5);
-    float ring=(exp(-pow((t-ph)*10.,2.))*(1.-ph)+exp(-pow((t-ph2)*10.,2.))*(1.-ph2))*.85;
-    a=(core+ring)*mix(.55,1.,hot);
-    c=mix(vec3(.62,.82,1.),vec3(1.,.72,.36),hot);
+    float core=exp(-t*t*160.)*.5+exp(-t*t*22.)*.08;
+    float ph=fract(uT*.16+vPh);
+    float ring=exp(-pow((t-ph)*16.,2.))*pow(1.-ph,2.)*.22;
+    a=(core+ring)*mix(.4,1.,hot);
+    c=mix(vec3(.78,.88,1.),vec3(1.,.86,.64),hot);
   }
   a*=uOn;
   o=vec4(c*a,min(a,1.));
@@ -474,7 +475,7 @@ export class Island {
     gl.uniformMatrix4fv(this.glow.u('uVP'), false, this.vp);
     gl.uniform1f(this.glow.u('uT'), t);
     // 丸い光は、画面上でいつも同じくらいの大きさに見えるよう、距離に合わせて広げる。山に隠れないよう前面に描く
-    gl.uniform1f(this.glow.u('uRad'), this.d * 0.075 * Math.min(1, this.W / this.H));
+    gl.uniform1f(this.glow.u('uRad'), this.d * 0.055 * Math.min(1, this.W / this.H));
     for (const [g, on, beam] of [[this.geo.disc, sstep(18, 55, this.d), 0], [this.geo.beam, this.grow[0] * sstep(8, 30, this.d), 1]] as const) {
       if (!g || !g.n || on < 0.01) continue;
       if (beam) gl.enable(gl.DEPTH_TEST); else gl.disable(gl.DEPTH_TEST);

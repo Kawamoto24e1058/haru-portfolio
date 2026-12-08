@@ -50,7 +50,7 @@ void main(){
     // 島の印（波紋）
     float ph=fract(uT*.55);
     float mk=(exp(-pow((ang-ph*uS*3.)/(uS*.18),2.))*(1.-ph)*.8+exp(-pow(ang/(uS*.5),2.))*.5)*uMark;
-    lit+=vec3(1.,.72,.36)*mk;
+    lit+=vec3(1.,.86,.64)*mk*.55;
     lit+=vec3(.25,.5,1.)*pow(1.-max(dot(n,-rd),0.),3.)*.7;
     col=lit;
   }
