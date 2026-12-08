@@ -54,77 +54,32 @@ function pinnedShot(st: Story, t: Track) {
 // トップ
 // =========================================================
 /**
- * 最初の画面：左に「誰で、何ができるか」（最初から読める）、右のスマホで「相談 → アプリ → 使われ方」が流れる。
- * スマホは待たせる入口ではなく、横で流れる図。見なくても左だけで伝わる。
- * チャットは実際のやりとりの再現（シフトアプリは口頭、模擬店会計は自分からの提案）。その旨を画面に書く。
+ * 最初の画面：スクロールすると、本物の画面が「ラフ画 → 設計図 → 本物」と仕上がる（GPU でその場で加工）。
+ * 左の一言は最初から読める。段階の説明は「聞く → 形にする → 使われる」。
+ * ラフ画・設計図は本物の画面から作った見た目で、当時の下書きではない（画面にも書く）。
  */
-type Msg =
-  | { who: 'them' | 'me'; text: string; by?: string }
-  | { who: 'sys'; text: string }
-  | { who: 'shot'; slug: string; i: number }
-  | { who: 'end'; slug: string; text: string };
-const CHATS: { slug: string; title: string; note: string; msgs: Msg[] }[] = [
-  {
-    slug: 'shift', title: 'シフトアプリ', note: '口頭での会話を、チャット風に再現',
-    msgs: [
-      { who: 'sys', text: 'アルバイト先の焼肉店。シフトは紙に手作業、完成まで約5日' },
-      { who: 'them', by: 'アルバイト先', text: '時間がかかって不便' },
-      { who: 'me', text: '希望の提出から共有まで、1つのアプリにしてみます' },
-      { who: 'shot', slug: 'shift', i: 1 },
-      { who: 'sys', text: '約1週間で形に' },
-      { who: 'end', slug: 'shift', text: '約10人が、約4か月使っている' },
-    ],
-  },
-  {
-    slug: 'mogiten', title: '模擬店会計', note: '自分からの提案を、チャット風に再現',
-    msgs: [
-      { who: 'sys', text: '文化祭の模擬店。毎年のように、釣り銭のミスと注文の通し忘れ' },
-      { who: 'me', text: '会計と注文を、スマホとタブレットでつなぐアプリを作ってみます' },
-      { who: 'shot', slug: 'mogiten', i: 0 },
-      { who: 'sys', text: '約5時間で形に。3日間・2店舗・約10人で使用' },
-      { who: 'them', by: '使った人', text: 'ミスが明らかに減った' },
-      { who: 'end', slug: 'mogiten', text: '詳しく読む' },
-    ],
-  },
-];
-
-function msg(m: Msg) {
-  if (m.who === 'sys') return `<li class="cm cm-sys">${esc(m.text)}</li>`;
-  if (m.who === 'shot') {
-    const sh = track(m.slug).shots![m.i];
-    return `<li class="cm cm-me cm-shot"><img src="${sh.src}" alt="${esc(sh.alt)}" width="${sh.w}" height="${sh.h}" decoding="async"></li>`;
-  }
-  if (m.who === 'end') return `<li class="cm cm-end"><a href="${workPath(m.slug)}"><b>${esc(m.text)}</b><span>${esc(track(m.slug).title)}の事例を読む →</span></a></li>`;
-  return `<li class="cm cm-${m.who}">${m.who === 'them' && m.by ? `<small>${esc(m.by)}</small>` : ''}<p>${m.who === 'them' ? `「${esc(m.text)}」` : esc(m.text)}</p></li>`;
-}
-
-const HC_FACTS = [
-  ['課題解決', '紙で約5日 → 1つのアプリに'],
-  ['DX・運用', '約10人 × 約4か月、使われている'],
-  ['現場の声', '「ミスが明らかに減った」'],
+const RS_STEPS = [
+  { k: '聞く', v: '「時間がかかって不便」', s: 'アルバイト先の焼肉店。シフトは紙に手作業で、完成まで約5日' },
+  { k: '形にする', v: '希望の提出から共有まで、1つのアプリに', s: '約1週間で形に' },
+  { k: '使われる', v: '約10人が、約4か月使っている', s: 'シフトアプリ（実運用）' },
 ];
 
 function hero() {
-  return `<section class="hc" id="hero" aria-labelledby="hero-h">
-  <div class="hc-in">
-    <div class="hc-info">
-      <p class="hc-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span><span>${esc(site.roles)}</span></p>
-      <h1 class="hc-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span>実際に使われるアプリにする。</span></h1>
-      <dl class="hc-facts">${HC_FACTS.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
-      <p class="hc-cta"><a class="btn" href="#work">代表作を見る<span aria-hidden="true">↓</span></a></p>
+  const shot = track('shift').shots![0];
+  return `<section class="rs" id="hero" aria-labelledby="hero-h">
+  <div class="rs-stick">
+    <div class="rs-info">
+      <p class="rs-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span><span>${esc(site.roles)}</span></p>
+      <h1 class="rs-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span>実際に使われるアプリにする。</span></h1>
+      <ol class="rs-steps">${RS_STEPS.map((x, i) => `<li class="rs-step" data-i="${i}"><p class="rs-k"><i>${i + 1}</i>${esc(x.k)}</p><p class="rs-v">${esc(x.v)}</p><p class="rs-s">${esc(x.s)}</p></li>`).join('')}</ol>
+      <p class="rs-cta"><a class="btn" href="#work">代表作を見る<span aria-hidden="true">↓</span></a><span class="rs-hint" aria-hidden="true">スクロールすると、右の画面が仕上がります</span></p>
     </div>
-    <figure class="ph" aria-labelledby="ph-cap">
-      <div class="ph-frame">
-        ${CHATS.map((c, k) => `<div class="ph-chat" id="ph-${c.slug}" data-chat="${c.slug}"${k ? ' hidden' : ''}>
-          <p class="ph-head"><b>${esc(c.title)}</b><span>${esc(c.note)}</span></p>
-          <ol class="ph-log">${c.msgs.map(msg).join('')}</ol>
-        </div>`).join('')}
+    <figure class="rs-fig">
+      <div class="rs-view">
+        <img src="${shot.src}" alt="${esc(shot.alt)}" width="${shot.w}" height="${shot.h}" fetchpriority="high" decoding="async">
+        <canvas class="rs-canvas" aria-hidden="true"></canvas>
       </div>
-      <figcaption class="ph-foot">
-        <span id="ph-cap" class="vh">相談からアプリができ、使われるまでの流れ（チャット風の再現）</span>
-        <span class="ph-tabs" role="group" aria-label="作品を切り替える">${CHATS.map((c, k) => `<button type="button" class="ph-tab" data-to="${c.slug}" aria-pressed="${k === 0}">${esc(c.title)}</button>`).join('')}</span>
-        <button type="button" class="ph-again" id="ph-again" hidden>もう一度</button>
-      </figcaption>
+      <figcaption class="rs-cap"><span class="rs-bar" aria-hidden="true"><i></i><i></i><i></i></span><span>シフトアプリの実際の画面を、ブラウザの GPU でその場でラフ画・設計図の見た目に変えています（当時の下書きではありません）。<b class="rs-tech" id="rs-tech"></b></span></figcaption>
     </figure>
   </div>
   ${memo(siteNotes.hero)}

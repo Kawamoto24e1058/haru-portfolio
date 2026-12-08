@@ -3,57 +3,69 @@ import { Band } from './lib/band';
 import { RANGE_DAYS, buildDots } from './lib/dots';
 import { isMotionOff, onMotion, setMotionOff } from './lib/motion';
 import { initialQuality, onQuality } from './lib/perf';
+import { type Resolver, createResolver } from './lib/resolve';
 
 initialQuality();
 const page = document.body.dataset.page;
 const root = document.documentElement;
 
-// ---------- 最初の画面の右：スマホのチャットが順に流れる（約3秒。待たせない・縛らない） ----------
-function initChat() {
-  const ph = document.querySelector<HTMLElement>('.ph');
-  if (!ph) return;
-  const chats = [...ph.querySelectorAll<HTMLElement>('.ph-chat')];
-  const tabs = [...ph.querySelectorAll<HTMLButtonElement>('.ph-tab')];
-  const again = document.getElementById('ph-again') as HTMLButtonElement;
-  let timers: number[] = [];
-  const clear = () => { timers.forEach(clearTimeout); timers = []; };
-  const play = (c: HTMLElement) => {
-    clear();
-    const items = [...c.querySelectorAll<HTMLElement>('.cm')];
-    const log = c.querySelector<HTMLElement>('.ph-log')!;
-    if (isMotionOff()) { items.forEach((x) => x.classList.add('is-in')); log.scrollTop = log.scrollHeight; return; }
-    items.forEach((x) => x.classList.remove('is-in'));
-    log.scrollTop = 0;
-    let t = -300; // 最初の1通は、ほぼすぐ出す
-    items.forEach((x) => {
-      // 相手の言葉の前だけ、少し間をあける（入力中の気配）
-      const wait = x.classList.contains('cm-them') ? 650 : x.classList.contains('cm-shot') ? 550 : 420;
-      t += wait;
-      timers.push(window.setTimeout(() => {
-        x.classList.add('is-in');
-        log.scrollTo({ top: log.scrollHeight, behavior: 'smooth' });
-      }, t));
-    });
+// ---------- 最初の画面：スクロールで「ラフ画 → 設計図 → 本物」に仕上がる ----------
+function initResolve() {
+  const sec = document.querySelector<HTMLElement>('.rs');
+  const canvas = sec?.querySelector<HTMLCanvasElement>('.rs-canvas');
+  if (!sec || !canvas) return;
+  const steps = [...sec.querySelectorAll<HTMLElement>('.rs-step')];
+  const bars = [...sec.querySelectorAll<HTMLElement>('.rs-bar i')];
+  const tech = document.getElementById('rs-tech');
+  // スクロールの進み具合（0〜1）。最後の少しは、本物のまま止めて見せる
+  const progress = () => {
+    const r = sec.getBoundingClientRect();
+    const span = sec.offsetHeight - innerHeight;
+    return span > 0 ? Math.min(1, Math.max(0, -r.top / (span * 0.82))) : 1;
   };
-  const show = (slug: string) => {
-    chats.forEach((c) => { c.hidden = c.dataset.chat !== slug; });
-    tabs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.to === slug)));
-    play(chats.find((c) => c.dataset.chat === slug)!);
+  const mark = (p: number) => {
+    const k = p < 0.28 ? 0 : p < 0.78 ? 1 : 2;
+    steps.forEach((x, i) => x.classList.toggle('is-on', i === k));
+    bars.forEach((x, i) => x.classList.toggle('is-on', i <= k));
   };
-  ph.classList.add('is-js');
-  again.hidden = false;
-  tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.to!)));
-  again.addEventListener('click', () => play(chats.find((c) => !c.hidden)!));
-  onMotion(() => play(chats.find((c) => !c.hidden)!));
-  // 見えてから流す（スマホでは下にあるため）。見る前に流れ終わらないように
-  const first = chats[0].dataset.chat!;
-  if (!('IntersectionObserver' in window)) { show(first); return; }
-  const io = new IntersectionObserver((en) => {
-    if (!en.some((e) => e.isIntersecting)) return;
-    io.disconnect();
-    show(first);
-  }, { threshold: 0.35 });
-  io.observe(ph);
+  if (isMotionOff()) { sec.classList.add('is-static'); return; }
+  sec.classList.add('is-js');
+  mark(progress());
+  addEventListener('scroll', () => mark(progress()), { passive: true });
+
+  let r: Resolver | null = null;
+  const swap = (n: Resolver | null) => {
+    r = n;
+    if (!r) { sec.classList.remove('is-gpu'); return; }
+    if (tech) tech.textContent = `描画：${r.kind}`;
+    kick();
+  };
+  let kick = () => {};
+  createResolver(canvas, canvas.previousElementSibling!.getAttribute('src')!, swap).then((first) => {
+    r = first;
+    if (!r || isMotionOff()) return;
+    if (tech) tech.textContent = `描画：${r.kind}`;
+    sec.classList.add('is-gpu');
+    let visible = true;
+    let raf = 0;
+    const t0 = performance.now();
+    // ラフ画の線を震わせるため、ラフ画が見えている間だけ描き続ける。ほかはスクロールした時だけ
+    const loop = (now: number) => {
+      raf = 0;
+      if (!visible || document.hidden) return;
+      if (!r) return;
+      const p = progress();
+      r.draw(p, (now - t0) / 1000);
+      if (p < 0.55) raf = requestAnimationFrame(loop);
+    };
+    kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+    new IntersectionObserver((en) => { visible = en[0].isIntersecting; if (visible) kick(); }).observe(sec);
+    addEventListener('scroll', kick, { passive: true });
+    addEventListener('resize', () => { r?.resize(); kick(); });
+    document.addEventListener('visibilitychange', kick);
+    onMotion((off) => { if (off) { sec.classList.remove('is-js', 'is-gpu'); sec.classList.add('is-static'); } });
+    kick();
+  });
 }
 
 // ---------- 作品の画面に、設計メモの番号を置く ----------
@@ -98,7 +110,7 @@ function startBand(canvas: HTMLCanvasElement, tip: HTMLElement) {
 }
 
 if (page === 'home') {
-  initChat();
+  initResolve();
   initBand();
 }
 initPins();
