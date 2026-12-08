@@ -224,6 +224,13 @@ function initIsland() {
       canvas: stage.querySelector('canvas')!,
       labels: stage.querySelector('.il-labels')!,
       room: stage.querySelector('.il-room')!,
+      inset: () => {
+        const info = sec.querySelector('.il-info');
+        if (!info) return [0, 0];
+        const r = info.getBoundingClientRect(), st = stage.getBoundingClientRect();
+        // 横に余裕があれば左の枠を、なければ（スマホ）上の枠をよける
+        return r.width < st.width * 0.6 ? [Math.max(0, r.right - st.left), 0] : [0, Math.max(0, r.bottom - st.top)];
+      },
       onSeed: (n) => { if (seedEl) seedEl.textContent = `島 No.${n}`; },
       // 建物に入ったら履歴を1つ積む（ブラウザの「戻る」で外に出られるように）
       onEnter: (key) => {

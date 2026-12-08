@@ -64,7 +64,8 @@ function hero() {
   <div class="il-info">
     <p class="il-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span><span>${esc(site.roles)}</span></p>
     <h1 class="il-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span>実際に使われるアプリにする。</span></h1>
-    <p class="il-lead">これまで作ったものと自己紹介を、1つの島の地図にしました。近づくと、見えてきます。</p>
+    <p class="il-lead">これまで作ったものと自己紹介を、1つの島の地図にしました。印を押すとその場所に入れます。近づくと、ほかの作品も見えてきます。</p>
+    <p class="il-legend" aria-hidden="true"><span class="il-lg il-lg--f">代表作</span><span class="il-lg il-lg--s">自己紹介など</span><span class="il-lg il-lg--w">近づくと：ほかの作品・制作物</span></p>
   </div>
   <div class="il-stage" tabindex="0" aria-label="作品の地図。矢印キーで移動、プラスとマイナスで拡大と縮小、0で全体に戻ります">
     <canvas class="il-canvas" aria-hidden="true"></canvas>

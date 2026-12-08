@@ -92,6 +92,20 @@ uniform highp sampler2DShadow uShadow; uniform mat4 uLVP; uniform vec4 uShadowP;
 ${SPOT_GLSL}
 ${TERRAIN_GLSL}
 out vec4 o;
+/**
+ * 地形の色を、画素ごとに高さと傾きから決める（頂点ごとに決めると、遠くで格子の粗さが見える）。
+ * 境目は少しゆらがせて、等高線のような直線にならないようにする
+ */
+vec3 landCol(vec2 x, float y, float sl){
+  vec3 c=mix(vec3(0.294,0.353,0.322),vec3(0.561,0.541,0.416),smoothstep(-1.7,-1.3,y));
+  c=mix(c,vec3(0.839,0.769,0.576),smoothstep(-.12,.06,y));
+  vec3 g=mix(vec3(0.498,0.643,0.341),vec3(0.576,0.690,0.380),smoothstep(.47,.57,vn(x*.08)*.65+vn(x*.21)*.35));
+  c=mix(c,g,smoothstep(.2,.36,y));
+  c=mix(c,vec3(0.310,0.478,0.251),smoothstep(2.4,2.8,y+(vn(x*.45)-.5)*.7));
+  c=mix(c,vec3(0.541,0.510,0.463),smoothstep(4.,4.4,y+(vn(x*.35)-.5)*.8));
+  c=mix(c,vec3(0.933,0.925,0.894),smoothstep(6.7,7.1,y+(vn(x*.6)-.5)*.6));
+  return mix(c,vec3(0.541,0.510,0.463),smoothstep(.95,1.3,sl)*smoothstep(.2,.4,y));
+}
 /** 四角 r（x0, y0, x1, y1）の中なら 1。縁は画素の幅でぼかす（遠くでちらつかないように） */
 float bx(vec2 g, vec4 r, vec2 a){ return smoothstep(r.x-a.x,r.x+a.x,g.x)*smoothstep(r.z+a.x,r.z-a.x,g.x)*smoothstep(r.y-a.y,r.y+a.y,g.y)*smoothstep(r.w+a.y,r.w-a.y,g.y); }
 /** 影（1 = 日なた）。uShadowP = 使うか, 影の範囲の中心 x, z, 半径。端はぼかして消す */
@@ -114,9 +128,13 @@ void main(){
     float e=${((2 * R) / N).toFixed(4)};
     vec2 x=vPos.xz;
     vec3 ns=normalize(vec3(hAt(x-vec2(e,0.))-hAt(x+vec2(e,0.)),2.*e,hAt(x-vec2(0.,e))-hAt(x+vec2(0.,e))));
-    n=normalize(mix(n,ns,.78));
+    // 遠くでは面の角を消して、なめらかに（三角形のざらつきが見えないように）
+    n=normalize(mix(n,ns,mix(.78,1.,smoothstep(25.,90.,ed))));
+    base=landCol(x,vPos.y,length(ns.xz)/max(ns.y,.05));
+    // 細かなむら：画素より細かい模様はちらつくので、画面上の大きさに合わせて薄める
+    float fw=length(fwidth(x));
     float near=1.-smoothstep(6.,40.,ed);
-    base*=.9+.2*vn(x*1.3)+near*(.16*(vn(x*7.)-.5)+.1*(vn(x*23.)-.5));
+    base*=.92+.16*vn(x*1.3)+.1*(vn(x*4.3)-.5)*(1.-smoothstep(.08,.3,fw))+near*(.16*(vn(x*7.)-.5)+.1*(vn(x*23.)-.5));
   } else {
     // 建物と木：近くでは壁や屋根に わずかなむら。地面に近いところは少し暗く（接地感）
     float near=1.-smoothstep(3.,22.,ed);
@@ -264,6 +282,8 @@ export interface IslandUI {
   /** 建物に入ったとき・出たとき（ブラウザの「戻る」で出られるようにするため） */
   onEnter?: (key: string) => void;
   onExit?: (byHistory: boolean) => void;
+  /** 地図の上に重なっている案内の枠の大きさ [左から, 上から]（px）。全体を見るときは、島をその外の空いている所の真ん中に置く */
+  inset?: () => [number, number];
 }
 
 interface Placed { item: Item; spot: Spot; top: number; id: number; t: number; glow: number; col: number[]; win: Win; inD: number; label: HTMLButtonElement; size?: number[] }
@@ -580,7 +600,10 @@ export class Island {
   home(animate = !isMotionOff(), intro = false) {
     this.dropCine();
     this.selected = null;
-    const [x, z] = [this.landC[0] * 0.3, this.landC[1] * 0.3];
+    let [x, z] = [this.landC[0] * 0.3, this.landC[1] * 0.3];
+    const [il, it] = this.ui.inset?.() ?? [0, 0];
+    const wpp = (2 * this.dMax * 0.88 * Math.tan(FOV / 2)) / this.H;
+    x -= (il / 2) * wpp; z -= (it / 2) * wpp;
     if (intro && animate) { this.tx = x; this.tz = z; this.d = this.dMax; this.fly = { t0: performance.now(), dur: 2000, from: [x, z, this.dMax], to: [x, z, this.dMax * 0.88] }; this.touch(); }
     else this.flyTo(x, z, this.dMax * 0.88, animate);
   }
@@ -747,7 +770,8 @@ export class Island {
   // ---------- 描画 ----------
   resize() {
     const c = this.ui.canvas;
-    const dpr = Math.min(devicePixelRatio || 1, perf.quality >= 2 ? 2 : perf.quality === 1 ? 1.5 : 1);
+    // 高精細の画面では、いちばん軽い設定でも等倍まで落とさない（ぼやけて見えるため）
+    const dpr = Math.min(devicePixelRatio || 1, perf.quality >= 2 ? 2 : perf.quality === 1 ? 1.6 : 1.25);
     this.W = Math.max(1, c.clientWidth); this.H = Math.max(1, c.clientHeight);
     c.width = Math.round(this.W * dpr); c.height = Math.round(this.H * dpr);
     const asp = this.W / this.H;
@@ -911,9 +935,12 @@ export class Island {
     const order = this.focus ? [this.focus, ...this.placed.filter((q) => q !== this.focus)] : this.placed;
     for (const p of order) {
       const g = this.grow[p.t];
-      const s = g > 0 ? this.screen(p.spot.x, p.spot.y + (p.top + 0.1 - p.spot.y) * g, p.spot.z) : null;
+      // 遠くて建物がまだ建っていなくても、代表作と自己紹介などは、地図の印として場所と名前を出す
+      const far = p.t <= 1 && g <= 0.55;
+      const s = g > 0 && !far ? this.screen(p.spot.x, p.spot.y + (p.top + 0.1 - p.spot.y) * g, p.spot.z) : far ? this.screen(p.spot.x, Math.max(0, p.spot.y), p.spot.z) : null;
       const inView = !!s && s[0] > -40 && s[0] < this.W + 40 && s[1] > -20 && s[1] < this.H + 60;
-      let on = inView && g > 0.55;
+      if (p.label.classList.contains('is-far') !== far) { p.label.classList.toggle('is-far', far); p.size = undefined; }
+      let on = inView && (g > 0.55 || far);
       if (on && p.t === 3 && s) on = Math.hypot(s[0] - c[0], s[1] - c[1]) < md * 0.45;
       if (p === this.focus && s) on = true;
       if (on && s) {

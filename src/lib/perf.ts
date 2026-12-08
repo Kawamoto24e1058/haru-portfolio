@@ -15,6 +15,9 @@ const qListeners = new Set<() => void>();
 export const onQuality = (f: () => void) => qListeners.add(f);
 
 let slow = 0;
+/** 軽く描けているフレームの連続数。下げたあと、十分に軽ければ1回だけ戻す（行ったり来たりしないように） */
+let fast = 0;
+let raised = false;
 /** ?q=0〜2 で品質を固定する（確認用。自動で落とさない） */
 const fixedQ = /^[012]$/.exec(new URLSearchParams(location.search).get('q') ?? '');
 if (fixedQ) perf.quality = Number(fixedQ[0]) as Quality;
@@ -34,6 +37,12 @@ export function frame(now: number, work: number) {
   if (slow > 24 && perf.quality > 0 && !fixedQ) {
     perf.quality = (perf.quality - 1) as Quality;
     slow = 0;
+    qListeners.forEach((f) => f());
+  }
+  fast = gap < 18 && work < 3 ? fast + 1 : 0;
+  if (fast > 300 && perf.quality < 2 && !raised && !fixedQ) {
+    perf.quality = (perf.quality + 1) as Quality;
+    raised = true; fast = 0; slow = 0;
     qListeners.forEach((f) => f());
   }
 }
