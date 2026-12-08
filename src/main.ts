@@ -8,29 +8,52 @@ initialQuality();
 const page = document.body.dataset.page;
 const root = document.documentElement;
 
-// ---------- 最初の画面：紙とメモ → アプリの画面（1回だけ自動で、あとはボタンで行き来） ----------
-function initDx() {
-  const dx = document.querySelector<HTMLElement>('.dx');
-  const tog = document.getElementById('dx-tog') as HTMLButtonElement | null;
-  if (!dx || !tog) return;
-  const doc = document as Document & { startViewTransition?: (f: () => void) => unknown };
-  const set = (app: boolean, animate = true) => {
-    const apply = () => {
-      dx.classList.toggle('is-app', app);
-      tog.setAttribute('aria-pressed', String(app));
-      tog.textContent = app ? '紙に戻して見る' : 'アプリにする';
-    };
-    if (animate && !isMotionOff() && doc.startViewTransition) doc.startViewTransition(apply); else apply();
+// ---------- 最初の画面の右：スマホのチャットが順に流れる（約3秒。待たせない・縛らない） ----------
+function initChat() {
+  const ph = document.querySelector<HTMLElement>('.ph');
+  if (!ph) return;
+  const chats = [...ph.querySelectorAll<HTMLElement>('.ph-chat')];
+  const tabs = [...ph.querySelectorAll<HTMLButtonElement>('.ph-tab')];
+  const again = document.getElementById('ph-again') as HTMLButtonElement;
+  let timers: number[] = [];
+  const clear = () => { timers.forEach(clearTimeout); timers = []; };
+  const play = (c: HTMLElement) => {
+    clear();
+    const items = [...c.querySelectorAll<HTMLElement>('.cm')];
+    const log = c.querySelector<HTMLElement>('.ph-log')!;
+    if (isMotionOff()) { items.forEach((x) => x.classList.add('is-in')); log.scrollTop = log.scrollHeight; return; }
+    items.forEach((x) => x.classList.remove('is-in'));
+    log.scrollTop = 0;
+    let t = -300; // 最初の1通は、ほぼすぐ出す
+    items.forEach((x) => {
+      // 相手の言葉の前だけ、少し間をあける（入力中の気配）
+      const wait = x.classList.contains('cm-them') ? 650 : x.classList.contains('cm-shot') ? 550 : 420;
+      t += wait;
+      timers.push(window.setTimeout(() => {
+        x.classList.add('is-in');
+        log.scrollTo({ top: log.scrollHeight, behavior: 'smooth' });
+      }, t));
+    });
   };
-  tog.hidden = false;
-  tog.addEventListener('click', () => set(!dx.classList.contains('is-app')));
-  if (isMotionOff()) { set(true, false); return; }
-  dx.classList.add('is-paper-start');
-  set(false, false);
-  // 読み終わる前に勝手に変わりすぎないよう、少し見せてから1回だけ変える
-  window.setTimeout(() => { if (!dx.classList.contains('is-app') && !dx.dataset.touched) set(true); }, 1800);
-  tog.addEventListener('click', () => { dx.dataset.touched = '1'; }, { once: true });
-  onMotion((off) => { if (off) set(true, false); });
+  const show = (slug: string) => {
+    chats.forEach((c) => { c.hidden = c.dataset.chat !== slug; });
+    tabs.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.to === slug)));
+    play(chats.find((c) => c.dataset.chat === slug)!);
+  };
+  ph.classList.add('is-js');
+  again.hidden = false;
+  tabs.forEach((b) => b.addEventListener('click', () => show(b.dataset.to!)));
+  again.addEventListener('click', () => play(chats.find((c) => !c.hidden)!));
+  onMotion(() => play(chats.find((c) => !c.hidden)!));
+  // 見えてから流す（スマホでは下にあるため）。見る前に流れ終わらないように
+  const first = chats[0].dataset.chat!;
+  if (!('IntersectionObserver' in window)) { show(first); return; }
+  const io = new IntersectionObserver((en) => {
+    if (!en.some((e) => e.isIntersecting)) return;
+    io.disconnect();
+    show(first);
+  }, { threshold: 0.35 });
+  io.observe(ph);
 }
 
 // ---------- 作品の画面に、設計メモの番号を置く ----------
@@ -75,7 +98,7 @@ function startBand(canvas: HTMLCanvasElement, tip: HTMLElement) {
 }
 
 if (page === 'home') {
-  initDx();
+  initChat();
   initBand();
 }
 initPins();

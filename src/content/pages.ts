@@ -54,27 +54,79 @@ function pinnedShot(st: Story, t: Track) {
 // トップ
 // =========================================================
 /**
- * 最初の画面：「紙とメモ → アプリの画面」に、このページ自体が変わる。
- * 中身（文章と数字）は紙のときもアプリのときも同じ。変わるのは見せ方だけ。
- * JS が無いとき・演出オフのときは、最初からアプリの状態で出す。
+ * 最初の画面：左に「誰で、何ができるか」（最初から読める）、右のスマホで「相談 → アプリ → 使われ方」が流れる。
+ * スマホは待たせる入口ではなく、横で流れる図。見なくても左だけで伝わる。
+ * チャットは実際のやりとりの再現（シフトアプリは口頭、模擬店会計は自分からの提案）。その旨を画面に書く。
  */
-const DX_NOTES = [
-  { k: '課題解決', v: '紙で約5日 → 1つのアプリに', s: 'シフトアプリ（アルバイト先の焼肉店）' },
-  { k: 'DX・運用', v: '約10人が、約4か月使っている', s: 'シフトアプリ' },
-  { k: '現場の声', v: '「ミスが明らかに減った」', s: '模擬店会計（文化祭・3日間・2店舗）' },
-  { k: '使いやすさ', v: '情報を減らし、分けて見せる', s: 'どの作品でも、画面づくりで守っていること' },
+type Msg =
+  | { who: 'them' | 'me'; text: string; by?: string }
+  | { who: 'sys'; text: string }
+  | { who: 'shot'; slug: string; i: number }
+  | { who: 'end'; slug: string; text: string };
+const CHATS: { slug: string; title: string; note: string; msgs: Msg[] }[] = [
+  {
+    slug: 'shift', title: 'シフトアプリ', note: '口頭での会話を、チャット風に再現',
+    msgs: [
+      { who: 'sys', text: 'アルバイト先の焼肉店。シフトは紙に手作業、完成まで約5日' },
+      { who: 'them', by: 'アルバイト先', text: '時間がかかって不便' },
+      { who: 'me', text: '希望の提出から共有まで、1つのアプリにしてみます' },
+      { who: 'shot', slug: 'shift', i: 1 },
+      { who: 'sys', text: '約1週間で形に' },
+      { who: 'end', slug: 'shift', text: '約10人が、約4か月使っている' },
+    ],
+  },
+  {
+    slug: 'mogiten', title: '模擬店会計', note: '自分からの提案を、チャット風に再現',
+    msgs: [
+      { who: 'sys', text: '文化祭の模擬店。毎年のように、釣り銭のミスと注文の通し忘れ' },
+      { who: 'me', text: '会計と注文を、スマホとタブレットでつなぐアプリを作ってみます' },
+      { who: 'shot', slug: 'mogiten', i: 0 },
+      { who: 'sys', text: '約5時間で形に。3日間・2店舗・約10人で使用' },
+      { who: 'them', by: '使った人', text: 'ミスが明らかに減った' },
+      { who: 'end', slug: 'mogiten', text: '詳しく読む' },
+    ],
+  },
+];
+
+function msg(m: Msg) {
+  if (m.who === 'sys') return `<li class="cm cm-sys">${esc(m.text)}</li>`;
+  if (m.who === 'shot') {
+    const sh = track(m.slug).shots![m.i];
+    return `<li class="cm cm-me cm-shot"><img src="${sh.src}" alt="${esc(sh.alt)}" width="${sh.w}" height="${sh.h}" decoding="async"></li>`;
+  }
+  if (m.who === 'end') return `<li class="cm cm-end"><a href="${workPath(m.slug)}"><b>${esc(m.text)}</b><span>${esc(track(m.slug).title)}の事例を読む →</span></a></li>`;
+  return `<li class="cm cm-${m.who}">${m.who === 'them' && m.by ? `<small>${esc(m.by)}</small>` : ''}<p>${m.who === 'them' ? `「${esc(m.text)}」` : esc(m.text)}</p></li>`;
+}
+
+const HC_FACTS = [
+  ['課題解決', '紙で約5日 → 1つのアプリに'],
+  ['DX・運用', '約10人 × 約4か月、使われている'],
+  ['現場の声', '「ミスが明らかに減った」'],
 ];
 
 function hero() {
-  return `<section class="dx" id="hero" aria-labelledby="hero-h">
-  <div class="dx-board">
-    <div class="dx-bar" aria-hidden="true"><span class="dx-paper-only">メモ（整理前）</span><span class="dx-app-only">ポートフォリオ</span><span class="dx-st"><span class="dx-paper-only">手書き・バラバラ</span><span class="dx-app-only">整理ずみ</span></span></div>
-    <p class="dx-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span><span>${esc(site.roles)}</span></p>
-    <h1 class="dx-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span>実際に<em>使われる</em>アプリにする。</span></h1>
-    <ul class="dx-notes">${DX_NOTES.map((n, i) => `<li class="dx-n" data-i="${i + 1}"><p class="dx-k">${esc(n.k)}</p><p class="dx-v">${esc(n.v)}</p><p class="dx-s">${esc(n.s)}</p></li>`).join('')}</ul>
-    <p class="dx-cta"><a class="btn dx-go" href="#work">代表作を見る<span aria-hidden="true">↓</span></a><button type="button" class="dx-tog" id="dx-tog" aria-pressed="true" hidden>紙に戻して見る</button></p>
+  return `<section class="hc" id="hero" aria-labelledby="hero-h">
+  <div class="hc-in">
+    <div class="hc-info">
+      <p class="hc-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span><span>${esc(site.roles)}</span></p>
+      <h1 class="hc-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span>実際に使われるアプリにする。</span></h1>
+      <dl class="hc-facts">${HC_FACTS.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
+      <p class="hc-cta"><a class="btn" href="#work">代表作を見る<span aria-hidden="true">↓</span></a></p>
+    </div>
+    <figure class="ph" aria-labelledby="ph-cap">
+      <div class="ph-frame">
+        ${CHATS.map((c, k) => `<div class="ph-chat" id="ph-${c.slug}" data-chat="${c.slug}"${k ? ' hidden' : ''}>
+          <p class="ph-head"><b>${esc(c.title)}</b><span>${esc(c.note)}</span></p>
+          <ol class="ph-log">${c.msgs.map(msg).join('')}</ol>
+        </div>`).join('')}
+      </div>
+      <figcaption class="ph-foot">
+        <span id="ph-cap" class="vh">相談からアプリができ、使われるまでの流れ（チャット風の再現）</span>
+        <span class="ph-tabs" role="group" aria-label="作品を切り替える">${CHATS.map((c, k) => `<button type="button" class="ph-tab" data-to="${c.slug}" aria-pressed="${k === 0}">${esc(c.title)}</button>`).join('')}</span>
+        <button type="button" class="ph-again" id="ph-again" hidden>もう一度</button>
+      </figcaption>
+    </figure>
   </div>
-  <p class="dx-cap"><span class="dx-paper-only">このページも、紙とメモから始まります。</span><span class="dx-app-only">紙とメモを、1つの画面に整理しました。作品でやってきたことと同じです。</span></p>
   ${memo(siteNotes.hero)}
 </section>`;
 }
