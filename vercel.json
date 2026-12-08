@@ -6,7 +6,12 @@
   "trailingSlash": true,
   "redirects": [
     {
-      "source": "/cinema/:path*",
+      "source": "/cinema",
+      "destination": "/",
+      "permanent": false
+    },
+    {
+      "source": "/cinema/:path+",
       "destination": "/",
       "permanent": false
     }
