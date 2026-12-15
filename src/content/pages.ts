@@ -4,7 +4,7 @@
  *   /work/<slug>/     作品のケーススタディ（シフトアプリ・模擬店会計・Hand Chess）
  */
 import { buildDots } from '../lib/dots';
-import { type Shot, type Story, type Track, process, profile, site, siteNotes, skills, stories, tracks } from './data';
+import { type Fix, type Shot, type Story, type Track, process, profile, site, siteNotes, skills, stories, tracks } from './data';
 
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -238,6 +238,14 @@ const STEP_NAMES: Record<string, [string, string]> = {
   ops: ['04', '結果'],
 };
 
+/** 運用中に直した問題。起きたこと → 原因 → 直し方 の順で並べる */
+function fixList(fixes: Fix[]): string {
+  return `<ol class="fixes">${fixes.map((f, k) => `<li class="fix">
+    <h3 class="fix-t"><span class="fix-no">${k + 1}</span>${esc(f.title)}</h3>
+    <dl class="flow"><div><dt>起きたこと</dt><dd>${esc(f.what)}</dd></div><div><dt>原因</dt><dd>${esc(f.cause)}</dd></div><div><dt>直し方</dt><dd>${esc(f.fix)}</dd></div></dl>
+  </li>`).join('')}</ol>`;
+}
+
 function casePage(st: Story, i: number): Page {
   const t = track(st.slug);
   const next = stories[(i + 1) % stories.length];
@@ -274,7 +282,8 @@ function casePage(st: Story, i: number): Page {
       return `<section class="cs reveal" aria-labelledby="cs-${s.key}">
         <p class="cs-no">${no}</p>
         <div><h2 class="cs-h" id="cs-${s.key}">${esc(name)}<span class="role">${esc(s.role)}</span></h2>
-        ${s.body.map((p) => `<p>${esc(p)}</p>`).join('')}</div>
+        ${s.body.map((p) => `<p>${esc(p)}</p>`).join('')}
+        ${s.key === 'ops' && t.fixes ? fixList(t.fixes) : ''}</div>
       </section>`;
     }).join('')}
     ${extraShots.map((s) => `<figure class="extra reveal">${shotImg(s)}</figure>`).join('')}

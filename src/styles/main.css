@@ -354,3 +354,10 @@ mark.todo { background: repeating-linear-gradient(-45deg, #FFF3B0 0 6px, #FFE873
 @supports (animation-timeline: scroll()) {
   html.motion-off body[data-page='home'] .top::after { animation: read-progress linear both !important; animation-timeline: scroll(root) !important; }
 }
+
+/* 運用中に直した問題（ケースページ） */
+.fixes { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 14px; }
+.fix { border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px 6px; }
+.fix-t { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 16px; }
+.fix-no { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; border: 1px solid var(--line); font-size: 12.5px; color: var(--sub); flex: none; }
+.fix .flow { margin-top: 10px; }
