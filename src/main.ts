@@ -412,10 +412,26 @@ function startBand(canvas: HTMLCanvasElement, tip: HTMLElement) {
   onQuality(() => band.resize());
 }
 
-if (page === 'home') {
-  initIsland();
-  initBand();
+// ---------- 上の帯：今読んでいる節を示す（どこまで読んだか分かるように） ----------
+function initNav() {
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.top-nav a[href^="/#"]')];
+  const secs = links.map((a) => document.getElementById(a.hash.slice(1))).filter((e): e is HTMLElement => !!e);
+  if (!secs.length || !('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((list) => {
+    for (const en of list) {
+      if (!en.isIntersecting) continue;
+      for (const a of links) {
+        if (a.hash.slice(1) === en.target.id) a.setAttribute('aria-current', 'true');
+        else a.removeAttribute('aria-current');
+      }
+    }
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  secs.forEach((e) => io.observe(e));
 }
+
+if (page === 'island') initIsland();
+if (page === 'home') initNav();
+initBand();
 initPins();
 initReveal();
 

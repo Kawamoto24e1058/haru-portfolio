@@ -1,6 +1,7 @@
 /**
  * 各ページの HTML をビルド時に作る（vite.config.ts から呼ぶ）。
- *   /                 トップ（紙とメモ → アプリの画面に変わる最初の画面、代表作、できること、進め方、人となり、ほかの作品、連絡先）
+ *   /                 トップ（縦に読むページ：最初の画面、代表作、できること、進め方、人となり、ほかの作品、島の地図への入口、連絡先）
+ *   /island/          同じ中身を、1つの島の地図として探索するページ（おまけ）
  *   /work/<slug>/     作品のケーススタディ（シフトアプリ・模擬店会計・Hand Chess）
  */
 import { buildDots } from '../lib/dots';
@@ -51,20 +52,20 @@ function pinnedShot(st: Story, t: Track) {
 }
 
 // =========================================================
-// トップ
+// 島の地図（/island/）
 // =========================================================
 /**
- * トップはサイト全体が1枚の地図。遠くからは地形だけが見え、近づくと作品や自己紹介の「場所」が建ってくる。
+ * サイト全体を1枚の地図にしたページ。遠くからは地形だけが見え、近づくと作品や自己紹介の「場所」が建ってくる。
  * 代表作は大きく・灯りがともり・遠くからでもほのかに光る（説明せずに目が向くように）。
  * 地図を使わない人・使えない端末のために、同じ中身を「文章で読む」（下の .read）でも読めるようにする。
  * JS がないときは、一言と文章のページがそのまま普通に読める。
  */
-function hero() {
+function islandHero() {
   return `<section class="il" id="hero" aria-labelledby="hero-h">
   <div class="il-info">
     <p class="il-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span><span>${esc(site.roles)}</span></p>
     <h1 class="il-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span>実際に使われるアプリにする。</span></h1>
-    <p class="il-lead">これまで作ったものと自己紹介を、1つの島の地図にしました。気になる建物に近づいてみてください。</p>
+    <p class="il-lead">これまで作ったものと自己紹介を、1つの島の地図にしました。気になる建物に近づいてみてください。<a href="/">縦に読むページに戻る</a></p>
   </div>
   <div class="il-stage" tabindex="0" aria-label="作品の地図。矢印キーで移動、プラスとマイナスで拡大と縮小、0で全体に戻ります">
     <canvas class="il-canvas" aria-hidden="true"></canvas>
@@ -94,7 +95,7 @@ function hero() {
   <canvas class="il-globe" aria-hidden="true" hidden></canvas>
   <button type="button" class="il-b il-skip" hidden>スキップ</button>
   <p class="il-fallback">この端末では地図を表示できないため、文章で紹介しています。</p>
-  ${memo(siteNotes.hero)}
+  ${memo(siteNotes.map)}
 </section>`;
 }
 
@@ -114,22 +115,25 @@ function can() {
 </section>`;
 }
 
-function caseCard(st: Story) {
+/** 代表作のカード。3つとも「きっかけ → やったこと → 結果」の同じ欄で並べる（最初の1つだけ大きく） */
+function caseCard(st: Story, i: number) {
   const t = track(st.slug);
   const s = t.shots![0];
-  return `<li class="card reveal">
+  return `<li class="card${i === 0 ? ' is-lead' : ''} reveal" id="case-${st.slug}">
     <a class="card-a" href="${workPath(st.slug)}">
+      <div class="card-img vt-${st.slug}">${shotImg(s)}</div>
       <div class="card-text">
-        <p class="card-no">CASE ${st.no}</p>
-        <p class="card-k">${esc(st.triggerLabel)}</p>
-        <p class="card-q">${esc(st.trigger)}</p>
-        <p class="card-arrow" aria-hidden="true">↓</p>
+        <p class="card-no">CASE ${st.no}<span>${esc(t.badges.join('・'))}</span></p>
         <h3 class="card-t">${esc(t.title)}</h3>
         <p class="card-lead">${esc(t.lead)}</p>
-        <ul class="badges">${t.badges.map((b) => `<li>${esc(b)}</li>`).join('')}${t.made ? `<li>形になるまで ${esc(t.made)}</li>` : ''}</ul>
+        <dl class="flow">
+          <div><dt>きっかけ</dt><dd><b>${esc(st.trigger)}</b><span>${esc(st.context)}</span></dd></div>
+          <div><dt>やったこと</dt><dd>${esc(st.did)}</dd></div>
+          <div><dt>結果</dt><dd>${esc(st.result)}</dd></div>
+        </dl>
+        ${st.quote ? `<blockquote class="voice"><p>「${esc(st.quote.text)}」</p><cite>${esc(st.quote.who)}の言葉</cite></blockquote>` : ''}
         <span class="card-more">ケーススタディを読む<span aria-hidden="true">→</span></span>
       </div>
-      <div class="card-img vt-${st.slug}">${shotImg(s)}</div>
     </a>
   </li>`;
 }
@@ -211,15 +215,8 @@ function contact() {
 </section>`;
 }
 
-function home(): Page {
-  return {
-    path: '/', slug: 'home',
-    title: site.title,
-    description: `${site.name}（${site.affiliation}）のポートフォリオ。${site.sub}`,
-    main: `${hero()}
-<div class="read" id="read" tabindex="-1" aria-label="文章で読む">
-<div class="read-bar"><button type="button" class="il-b read-close" id="read-close">← 地図に戻る</button></div>
-<section class="sec" id="work" aria-labelledby="work-h">
+function work() {
+  return `<section class="sec" id="work" aria-labelledby="work-h">
   <div class="sec-head reveal">
     <p class="sec-no">01</p>
     <h2 class="sec-h" id="work-h">代表作</h2>
@@ -227,7 +224,84 @@ function home(): Page {
   </div>
   <ol class="cards">${stories.map(caseCard).join('')}</ol>
   ${memo(siteNotes.work)}
-</section>
+</section>`;
+}
+
+// =========================================================
+// トップ（縦に読むページ）
+// =========================================================
+/**
+ * 最初の画面で「誰が・何を・どれくらい実際に使われたか」まで分かるようにする。
+ * 押せる大きなボタンは「代表作を見る」の1つだけ。島の地図は、読み終えたあとの「おまけ」として置く。
+ */
+function hero() {
+  const dots = buildDots();
+  const shift = track('shift');
+  const proof: [string, string, string][] = [
+    ['#case-shift', '約10人・約4か月', 'アルバイト先で、シフトアプリを本番運用'],
+    ['#case-mogiten', '2店舗・3日間', '文化祭で、模擬店の会計アプリを本番運用'],
+    ['#more', `${dots.length}本`, '12か月（2025年12月〜2026年11月）に作ったもの'],
+  ];
+  return `<section class="hero" id="hero" aria-labelledby="hero-h">
+  <div class="hero-text">
+    <p class="hero-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span></p>
+    <p class="hero-roles">${esc(site.roles)}</p>
+    <h1 class="hero-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span>実際に使われるアプリにする。</span></h1>
+    <p class="hero-sub">${esc(site.sub)}</p>
+    <ul class="proof" aria-label="実際に使われた実績">${proof.map(([href, n, d]) => `<li><a href="${href}"><b>${esc(n)}</b><span>${esc(d)}</span></a></li>`).join('')}</ul>
+    <p class="hero-cta"><a class="btn" href="#work">代表作を見る（3つ）<span aria-hidden="true">↓</span></a></p>
+    <p class="hero-note">右上の「設計メモ」を押すと、このページのどこに行動経済学の考え方を使ったかが重なって表示されます。</p>
+  </div>
+  <a class="hero-art" href="#case-shift" aria-label="代表作 CASE 01 シフトアプリを見る">
+    ${shotImg(shift.shots![0], 'hero-pc', true)}
+    ${shotImg(shift.shots![1], 'hero-sp', true)}
+  </a>
+  ${memo(siteNotes.hero)}
+  ${memo(siteNotes.nav)}
+</section>`;
+}
+
+/** 島の地図への入口（おまけ） */
+function islandTeaser() {
+  return `<section class="sec" id="island" aria-labelledby="island-h">
+  <div class="isl reveal">
+    <div class="isl-text">
+      <p class="sec-no">おまけ</p>
+      <h2 class="sec-h" id="island-h">同じ中身を、1つの島の地図にもしました。</h2>
+      <p class="sec-lead">開くたびに違う島がその場で生まれ、代表作や自己紹介が建物として建ちます。WebGL2 を、ライブラリなしで書いています。</p>
+      <p class="isl-cta"><a class="btn btn-ghost" href="/island/">島の地図を開く<span aria-hidden="true"> →</span></a></p>
+    </div>
+    <a class="isl-img" href="/island/" tabindex="-1" aria-hidden="true"><img src="/shots/island.webp" alt="" width="1200" height="750" loading="lazy" decoding="async"></a>
+  </div>
+  ${memo(siteNotes.island)}
+</section>`;
+}
+
+function home(): Page {
+  return {
+    path: '/', slug: 'home',
+    title: site.title,
+    description: `${site.name}（${site.affiliation}）のポートフォリオ。${site.sub}`,
+    main: `${hero()}
+${work()}
+${can()}
+${how()}
+${me()}
+${moreWorks()}
+${islandTeaser()}
+${contact()}`,
+  };
+}
+
+function islandPage(): Page {
+  return {
+    path: '/island/', slug: 'island',
+    title: `島の地図 ― ${site.name}`,
+    description: `${site.name}の作品と自己紹介を、1つの島の地図にしたページ。`,
+    main: `${islandHero()}
+<div class="read" id="read" tabindex="-1" aria-label="文章で読む">
+<div class="read-bar"><button type="button" class="il-b read-close" id="read-close">← 地図に戻る</button></div>
+${work()}
 ${can()}
 ${how()}
 ${me()}
@@ -307,7 +381,7 @@ function gonePage(path: string): Page {
 }
 
 export function pages(): Page[] {
-  return [home(), ...stories.map(casePage), ...['/cinema/', '/cinema/intro/shift/', '/cinema/intro/mogiten/'].map(gonePage)];
+  return [home(), islandPage(), ...stories.map(casePage), ...['/cinema/', '/cinema/intro/shift/', '/cinema/intro/mogiten/'].map(gonePage)];
 }
 
 /** シェル（index.html）に、ページの中身を差し込む */
