@@ -1,7 +1,6 @@
 /**
  * 各ページの HTML をビルド時に作る（vite.config.ts から呼ぶ）。
- *   /                 トップ（縦に読むページ：最初の画面、代表作、できること、進め方、人となり、ほかの作品、島の地図への入口、連絡先）
- *   /island/          同じ中身を、1つの島の地図として探索するページ（おまけ）
+ *   /                 トップ（縦に読むページ：最初の画面、代表作、できること、進め方、人となり、ほかの作品、連絡先）
  *   /work/<slug>/     作品のケーススタディ（シフトアプリ・模擬店会計・Hand Chess）
  */
 import { buildDots } from '../lib/dots';
@@ -49,54 +48,6 @@ function pinnedShot(st: Story, t: Track) {
       <ol class="pin-list">${st.pins.map((p) => `<li>${esc(p.text)}</li>`).join('')}</ol>
     </figcaption>
   </figure>`;
-}
-
-// =========================================================
-// 島の地図（/island/）
-// =========================================================
-/**
- * サイト全体を1枚の地図にしたページ。遠くからは地形だけが見え、近づくと作品や自己紹介の「場所」が建ってくる。
- * 代表作は大きく・灯りがともり・遠くからでもほのかに光る（説明せずに目が向くように）。
- * 地図を使わない人・使えない端末のために、同じ中身を「文章で読む」（下の .read）でも読めるようにする。
- * JS がないときは、一言と文章のページがそのまま普通に読める。
- */
-function islandHero() {
-  return `<section class="il" id="hero" aria-labelledby="hero-h">
-  <div class="il-info">
-    <p class="il-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span><span>${esc(site.roles)}</span></p>
-    <h1 class="il-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span>実際に使われるアプリにする。</span></h1>
-    <p class="il-lead">これまで作ったものと自己紹介を、1つの島の地図にしました。気になる建物に近づいてみてください。<a href="/">縦に読むページに戻る</a></p>
-  </div>
-  <div class="il-stage" tabindex="0" aria-label="作品の地図。矢印キーで移動、プラスとマイナスで拡大と縮小、0で全体に戻ります">
-    <canvas class="il-canvas" aria-hidden="true"></canvas>
-    <div class="il-tilt il-tilt--t" aria-hidden="true"></div>
-    <div class="il-tilt il-tilt--b" aria-hidden="true"></div>
-    <div class="il-labels"></div>
-    <section class="il-room" role="dialog" aria-labelledby="il-room-h" hidden>
-      <div class="il-room-bar"><button type="button" class="il-b il-room-out">← 外に出る</button><p class="il-room-h" id="il-room-h"></p></div>
-      <div class="il-room-body"></div>
-      <p class="il-room-foot">いちばん下からさらにスクロールする・ピンチで縮める・Esc・ブラウザの「戻る」でも外に出られます</p>
-    </section>
-    <div class="il-ui">
-      <p class="il-hint"><span class="il-hint-pc">スクロールで拡大・ドラッグで移動・建物はクリックか近づくと中へ</span><span class="il-hint-sp">ピンチで拡大・指で移動・建物はタップか近づくと中へ</span></p>
-      <div class="il-ctrl">
-        <button type="button" class="il-b" data-act="in" aria-label="近づく">＋</button>
-        <button type="button" class="il-b" data-act="out" aria-label="離れる">－</button>
-        <button type="button" class="il-b" data-act="home">全体</button>
-        <button type="button" class="il-b" data-act="list" aria-expanded="false" aria-controls="il-list">一覧</button>
-        <button type="button" class="il-b" data-act="read">文章で読む</button>
-        <button type="button" class="il-b" data-act="new">別の島</button>
-        <span class="il-seed" id="il-seed"></span>
-        <span class="il-sky" id="il-sky" title="見ている端末の時刻に合わせた空です（日の出・日の入りは北緯35度・タイムゾーンから求めた目安）"></span>
-      </div>
-    </div>
-    <div class="il-list" id="il-list" hidden></div>
-  </div>
-  <canvas class="il-globe" aria-hidden="true" hidden></canvas>
-  <button type="button" class="il-b il-skip" hidden>スキップ</button>
-  <p class="il-fallback">この端末では地図を表示できないため、文章で紹介しています。</p>
-  ${memo(siteNotes.map)}
-</section>`;
 }
 
 function can() {
@@ -232,7 +183,7 @@ function work() {
 // =========================================================
 /**
  * 最初の画面で「誰が・何を・どれくらい実際に使われたか」まで分かるようにする。
- * 押せる大きなボタンは「代表作を見る」の1つだけ。島の地図は、読み終えたあとの「おまけ」として置く。
+ * 押せる大きなボタンは「代表作を見る」の1つだけにする。
  */
 function hero() {
   const dots = buildDots();
@@ -261,22 +212,6 @@ function hero() {
 </section>`;
 }
 
-/** 島の地図への入口（おまけ） */
-function islandTeaser() {
-  return `<section class="sec" id="island" aria-labelledby="island-h">
-  <div class="isl reveal">
-    <div class="isl-text">
-      <p class="sec-no">おまけ</p>
-      <h2 class="sec-h" id="island-h">同じ中身を、1つの島の地図にもしました。</h2>
-      <p class="sec-lead">開くたびに違う島がその場で生まれ、代表作や自己紹介が建物として建ちます。WebGL2 を、ライブラリなしで書いています。</p>
-      <p class="isl-cta"><a class="btn btn-ghost" href="/island/">島の地図を開く<span aria-hidden="true"> →</span></a></p>
-    </div>
-    <a class="isl-img" href="/island/" tabindex="-1" aria-hidden="true"><img src="/shots/island.webp" alt="" width="1200" height="750" loading="lazy" decoding="async"></a>
-  </div>
-  ${memo(siteNotes.island)}
-</section>`;
-}
-
 function home(): Page {
   return {
     path: '/', slug: 'home',
@@ -288,26 +223,7 @@ ${can()}
 ${how()}
 ${me()}
 ${moreWorks()}
-${islandTeaser()}
 ${contact()}`,
-  };
-}
-
-function islandPage(): Page {
-  return {
-    path: '/island/', slug: 'island',
-    title: `島の地図 ― ${site.name}`,
-    description: `${site.name}の作品と自己紹介を、1つの島の地図にしたページ。`,
-    main: `${islandHero()}
-<div class="read" id="read" tabindex="-1" aria-label="文章で読む">
-<div class="read-bar"><button type="button" class="il-b read-close" id="read-close">← 地図に戻る</button></div>
-${work()}
-${can()}
-${how()}
-${me()}
-${moreWorks()}
-${contact()}
-</div>`,
   };
 }
 
@@ -370,18 +286,22 @@ function casePage(st: Story, i: number): Page {
   };
 }
 
-/** 以前の試作（映画館）の URL。リンクを持っている人のために、トップへの案内だけ置く */
-function gonePage(path: string): Page {
+/** 以前の試作（映画館・島の地図）の URL。リンクを持っている人のために、トップへの案内だけ置く */
+function gonePage(path: string, what: string): Page {
   return {
     path, slug: 'gone',
     title: `このページは終了しました ― ${site.name}`,
     description: '以前の試作ページは終了しました。',
-    main: `<section class="sec gone"><h1 class="sec-h">このページは終了しました</h1><p class="sec-lead">以前の試作（映画館）は、伝えたいことに集中するために片付けました。</p><p><a class="btn" href="/">トップへ</a></p></section>`,
+    main: `<section class="sec gone"><h1 class="sec-h">このページは終了しました</h1><p class="sec-lead">以前の試作（${esc(what)}）は、伝えたいことに集中するために片付けました。</p><p><a class="btn" href="/">トップへ</a></p></section>`,
   };
 }
 
 export function pages(): Page[] {
-  return [home(), islandPage(), ...stories.map(casePage), ...['/cinema/', '/cinema/intro/shift/', '/cinema/intro/mogiten/'].map(gonePage)];
+  return [
+    home(), ...stories.map(casePage),
+    ...['/cinema/', '/cinema/intro/shift/', '/cinema/intro/mogiten/'].map((x) => gonePage(x, '映画館')),
+    gonePage('/island/', '島の地図'),
+  ];
 }
 
 /** シェル（index.html）に、ページの中身を差し込む */
