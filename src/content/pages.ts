@@ -82,6 +82,7 @@ function caseCard(st: Story, i: number) {
           <div><dt>やったこと</dt><dd>${esc(st.did)}</dd></div>
           <div><dt>結果</dt><dd>${esc(st.result)}</dd></div>
         </dl>
+        <ul class="chips card-tech" aria-label="使った技術">${t.tech.slice(0, 5).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
         ${st.quote ? `<blockquote class="voice"><p>「${esc(st.quote.text)}」</p><cite>${esc(st.quote.who)}の言葉</cite></blockquote>` : ''}
         <span class="card-more">ケーススタディを読む<span aria-hidden="true">→</span></span>
       </div>
@@ -147,7 +148,7 @@ function me() {
       <div><dt>所属</dt><dd>${esc(site.affiliation)}</dd></div>
       <div><dt>周りから</dt><dd>${profile.said.map((x) => `「${esc(x)}」`).join(' ')}と言われます</dd></div>
       <div><dt>好きなこと</dt><dd>${profile.likes.map(esc).join('、')}</dd></div>
-      <div><dt>希望職種</dt><dd>PM、プロダクトデザイナー、UI/UXエンジニア、社内SE</dd></div>
+      <div><dt>希望職種</dt><dd>フロントエンド寄りのプロダクトエンジニア（自社プロダクトのフルスタック）</dd></div>
     </dl>
   </div>
   ${memo(siteNotes.me)}

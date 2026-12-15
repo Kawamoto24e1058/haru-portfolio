@@ -167,6 +167,8 @@ mark.todo { background: repeating-linear-gradient(-45deg, #FFF3B0 0 6px, #FFE873
 .flow dd b { display: block; }
 .flow dd span { display: block; color: var(--sub); font-size: 13.5px; }
 .flow > div:last-child dd { font-weight: 700; }
+.card-tech { margin-top: 14px; gap: 6px; }
+.card-tech li { padding: 1px 8px; font: 12px var(--mono); color: var(--sub); }
 .voice { margin-top: 16px; padding-left: 14px; border-left: 2px solid var(--ink); }
 .voice p { font-size: 18px; font-weight: 700; line-height: 1.5; }
 .voice cite { font-style: normal; font-size: 12.5px; color: var(--sub); }
