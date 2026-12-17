@@ -51,7 +51,7 @@ export const tracks: Track[] = [
     lead: 'アルバイト先の焼肉店で、シフトを自動で作って全員に共有するアプリ。',
     made: '約1週間', madeNote: '形になるまで。本番の運用は約1か月後から',
     badges: ['実運用', '約10人・約4か月'],
-    tech: ['Svelte', 'Tailwind CSS', 'PWA', 'Web Push', 'LINE通知', 'Vercel', 'AIでのシフト自動生成'],
+    tech: ['Svelte', 'Tailwind CSS', 'PWA', 'Web Push', 'Vercel', 'AIでのシフト自動生成'],
     links: [{ label: 'デモ版を開く', href: 'https://shift-app-demo-pi.vercel.app', note: '架空のお店・ダミーデータ。操作は保存されません' }],
     shots: [
       { src: '/shots/shift-admin.webp', alt: 'シフトアプリのデモ版。店長の画面で、月のカレンダーと、選んだ日の自分のシフト、その日に出勤するメンバーが並んでいる', w: 1200, h: 750 },
@@ -68,7 +68,7 @@ export const tracks: Track[] = [
         'ホーム画面に追加して、アプリのように使える（PWA）。',
       ] },
       { key: 'tech', role: 'エンジニア', title: '技術', body: [
-        '集まった希望から、シフトを自動で生成する。確定したシフトは、プッシュ通知とLINEグループへの通知で全員に共有する。',
+        '集まった希望から、シフトを自動で生成する。確定したシフトは、Webのプッシュ通知で全員に知らせる。',
         '提出の締め切りと締め切り後のロック、ホールやキッチンなどの担当、人手が足りない日の警告、定休日や臨時休業の設定も持たせた。',
       ] },
       { key: 'ops', role: '運用・社内SE', title: '運用と結果', body: [
