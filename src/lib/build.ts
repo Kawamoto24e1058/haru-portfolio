@@ -9,11 +9,11 @@
  */
 import { isMotionOff, onMotion } from './motion';
 
-const HEAD = '.hero-h, .sec-h, .case-h, .card-t, .cs-h, .skill-a, .step-t, .fix-t, .split-h';
+const HEAD = '.sec-h, .card-t, .cs-h, .skill-a, .step-t, .fix-t, .split-h';
 const TEXT = '.hero-who, .hero-roles, .hero-sub, .hero-note, .sec-no, .sec-lead, .card-no, .card-lead, .card-more, .flow dd, .skill-what, .skill-proof dd, .step p, .cs p, .case-lead, .case-trigger p, .pin-list li, .pinned-h, .more-t, .more-d, .me-body p, .me-kv dd, .voice, .band-hint, .how-note, .split li, .contact-sub';
 const BOX = '.proof, .card, .skill, .step, .hero-cta, .chips, .fix, .me-kv, .more-row, .case-cta, .split-col, .band, .case-trigger, .contact-mail';
 const IMG = '.card-img, .hero-art, .pinned-img, .extra';
-const LINE = '.card-a, .flow > div, .skill-proof > div, .me-kv > div';
+const LINE = '.flow > div, .skill-proof > div, .me-kv > div';
 
 interface Item { el: HTMLElement; p: number; shown: number; intro: number; stage: number }
 

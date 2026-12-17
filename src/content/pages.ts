@@ -70,12 +70,12 @@ function can() {
 function caseCard(st: Story, i: number) {
   const t = track(st.slug);
   const s = t.shots![0];
-  return `<li class="card${i === 0 ? ' is-lead' : ''} reveal" id="case-${st.slug}">
+  return `<li class="card c-${st.slug}${i === 0 ? ' is-lead' : ''} reveal" id="case-${st.slug}">
     <a class="card-a" href="${workPath(st.slug)}">
       <div class="card-img vt-${st.slug}">${shotImg(s)}</div>
       <div class="card-text">
         <p class="card-no">CASE ${st.no}<span>${esc(t.badges.join('・'))}</span></p>
-        <h3 class="card-t">${esc(t.title)}</h3>
+        <h3 class="card-t vtt-${st.slug}">${esc(t.title)}</h3>
         <p class="card-lead">${esc(t.lead)}</p>
         <dl class="flow">
           <div><dt>きっかけ</dt><dd><b>${esc(st.trigger)}</b><span>${esc(st.context)}</span></dd></div>
@@ -128,7 +128,10 @@ function how() {
     <h2 class="sec-h" id="how-h">進め方</h2>
     <p class="sec-lead">${esc(process.rule)}</p>
   </div>
-  <ol class="steps reveal">${process.steps.map((s) => `<li class="step"><span class="step-no">${s.no}</span><h3 class="step-t">${esc(s.title)}</h3><p>${esc(s.body)}</p></li>`).join('')}</ol>
+  <div class="loop reveal">
+    <div class="loop-line" aria-hidden="true"><i class="loop-dot"></i><span class="loop-back">くり返す ↺</span></div>
+    <ol class="steps">${process.steps.map((s) => `<li class="step"><span class="step-no">${s.no}</span><h3 class="step-t">${esc(s.title)}</h3><p>${esc(s.body)}</p></li>`).join('')}</ol>
+  </div>
   <div class="split reveal">${process.ai.map((g, i) => `<div class="split-col${i ? ' is-me' : ''}"><h3 class="split-h">${esc(g.who)}</h3><ul>${g.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
   <p class="how-note reveal">${esc(process.tools)} ${esc(process.meta)}</p>
   ${memo(siteNotes.how)}
@@ -194,23 +197,30 @@ function hero() {
     ['#case-mogiten', '2店舗・3日間', '文化祭で、模擬店の会計アプリを本番運用'],
     ['#more', `${dots.length}本`, '12か月（2025年12月〜2026年11月）に作ったもの'],
   ];
+  const verbs = [...process.steps.map((x) => x.title), '直す'];
+  const run = verbs.map((v, i) => `<span class="${i % 2 ? 'mq-o' : ''}">${esc(v)}</span><i>→</i>`).join('');
   return `<section class="hero" id="hero" aria-labelledby="hero-h">
-  <div class="hero-text">
+  <div class="hero-meta">
     <p class="hero-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span></p>
     <p class="hero-roles">${esc(site.roles)}</p>
-    <h1 class="hero-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span><em class="mark">実際に使われる<svg class="scribble" viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path pathLength="1" d="M3 9 C 60 4, 120 11, 180 7 S 260 4, 297 8"/></svg></em>アプリにする。</span></h1>
-    <p class="hero-sub">${esc(site.sub)}</p>
-    <ul class="proof" aria-label="実際に使われた実績">${proof.map(([href, n, d]) => `<li><a href="${href}"><b>${esc(n)}</b><span>${esc(d)}</span></a></li>`).join('')}</ul>
-    <p class="hero-cta"><a class="btn" href="#work">代表作を見る（3つ）<span aria-hidden="true">↓</span></a></p>
-    <p class="hero-note">右上の「設計メモ」を押すと、このページのどこに行動経済学の考え方を使ったかが重なって表示されます。</p>
   </div>
-  <a class="hero-art" href="#case-shift" aria-label="代表作 CASE 01 シフトアプリを見る">
-    ${shotImg(shift.shots![0], 'hero-pc', true)}
-    ${shotImg(shift.shots![1], 'hero-sp', true)}
-  </a>
+  <h1 class="hero-h" id="hero-h"><span class="hl"><span class="hl-in">現場の困りごとを聞いて、</span></span><span class="hl"><span class="hl-in"><em class="mark">実際に使われる</em>アプリにする。</span></span></h1>
+  <div class="hero-grid">
+    <div class="hero-text">
+      <p class="hero-sub">${esc(site.sub)}</p>
+      <ul class="proof" aria-label="実際に使われた実績">${proof.map(([href, n, d]) => `<li><a href="${href}"><b>${esc(n)}</b><span>${esc(d)}</span></a></li>`).join('')}</ul>
+      <p class="hero-cta"><a class="btn" href="#work">代表作を見る（3つ）<span aria-hidden="true">↓</span></a></p>
+      <p class="hero-note">右上の「設計メモ」を押すと、このページのどこに行動経済学の考え方を使ったかが重なって表示されます。</p>
+    </div>
+    <a class="hero-art c-shift" href="#case-shift" aria-label="代表作 CASE 01 シフトアプリを見る">
+      ${shotImg(shift.shots![0], 'hero-pc', true)}
+      ${shotImg(shift.shots![1], 'hero-sp', true)}
+    </a>
+  </div>
   ${memo(siteNotes.hero)}
   ${memo(siteNotes.nav)}
-</section>`;
+</section>
+<div class="marquee" aria-hidden="true"><div class="mq-track">${run}${run}</div></div>`;
 }
 
 function home(): Page {
@@ -265,11 +275,11 @@ function casePage(st: Story, i: number): Page {
     path: workPath(st.slug), slug: st.slug,
     title: `${t.title} ― ${site.name}`,
     description: `${t.title}：${t.lead}`,
-    main: `<article class="case">
+    main: `<article class="case c-${st.slug}">
   <header class="case-head">
     <p class="crumb"><a href="/#work">← 代表作</a></p>
     <p class="case-no">CASE ${st.no}</p>
-    <h1 class="case-h">${esc(t.title)}</h1>
+    <h1 class="case-h vtt-${st.slug}">${esc(t.title)}</h1>
     <p class="case-lead">${esc(t.lead)}</p>
     <div class="case-trigger">
       <p class="voice-k">${esc(st.triggerLabel)}</p>
@@ -300,7 +310,7 @@ function casePage(st: Story, i: number): Page {
     ${extraShots.map((s) => `<figure class="extra reveal">${shotImg(s)}</figure>`).join('')}
     <section class="cs reveal" aria-labelledby="cs-stack"><p class="cs-no">05</p><div><h2 class="cs-h" id="cs-stack">使った技術</h2><ul class="chips">${t.tech.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></section>
   </div>
-  <nav class="case-next" aria-label="次の作品">
+  <nav class="case-next c-${next.slug}" aria-label="次の作品">
     <a href="${workPath(next.slug)}"><span class="muted">次の作品 CASE ${next.no}</span><b>${esc(nt.title)}<span aria-hidden="true"> →</span></b></a>
   </nav>
 </article>`,
