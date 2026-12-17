@@ -363,3 +363,72 @@ mark.todo { background: repeating-linear-gradient(-45deg, #FFF3B0 0 6px, #FFE873
 .fix .flow { margin-top: 10px; }
 .sub-h { margin: 26px 0 0; font-size: 14px; color: var(--sub); font-weight: 700; letter-spacing: .04em; }
 .flow-plain > div:last-child dd { font-weight: inherit; }
+
+/* ===== 書かれて、形になる =====
+   スクロールで見えた所から、見出しが1文字ずつ書かれ、線が引かれ、画面が現像されるように出る。
+   ペンの色（設計メモの赤）で書いてから、文字の色に落ち着く。演出オフでは、最初から完成した形で出す。 */
+
+/* 見出し：1文字ずつ書かれる */
+.js:not(.motion-off) :is(.hero-h, .case-h):not([data-ink]) { opacity: 0; animation: ink-show 0s 1.5s forwards; }
+@keyframes ink-show { to { opacity: 1; } }
+.js:not(.motion-off) [data-ink] .ch {
+  transition: opacity .22s linear, color 1s var(--ease);
+  transition-delay: calc(var(--i) * 30ms), calc(var(--i) * 30ms + .18s);
+}
+.js:not(.motion-off) [data-ink]:not(.in) .ch { opacity: 0; color: var(--memo); }
+
+/* 手書きの下線と丸 */
+.mark { position: relative; font-style: normal; }
+.scribble { position: absolute; left: -1%; bottom: -.16em; width: 102%; height: .34em; overflow: visible; pointer-events: none; }
+.scribble-ring { position: absolute; left: -7%; top: -24%; width: 114%; height: 150%; overflow: visible; pointer-events: none; }
+.scribble path, .scribble-ring path { fill: none; stroke: var(--memo); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+.ring { position: relative; display: inline-block; }
+.js:not(.motion-off) .hero-h:not(.in) .scribble path,
+.js:not(.motion-off) .reveal:not(.in) .scribble-ring path { stroke-dashoffset: 1; }
+.js:not(.motion-off) .hero-h.in .scribble path { transition: stroke-dashoffset .8s var(--ease) 1.05s; }
+.js:not(.motion-off) .reveal.in .scribble-ring path { transition: stroke-dashoffset 1.1s var(--ease) .75s; }
+
+/* 線：赤で引いてから、文字の色の線が追いかける */
+.js:not(.motion-off) :is(.proof, .card-a, .skill, .step) {
+  border-top-color: transparent;
+  background-image: linear-gradient(var(--ink), var(--ink)), linear-gradient(var(--memo), var(--memo));
+  background-repeat: no-repeat; background-origin: border-box; background-position: 0 0;
+  background-size: 0 1px, 0 1px;
+}
+.js:not(.motion-off) :is(.hero.in .proof, .in .card-a, .in .skill, .in .step) { animation: draw-line 1s var(--ease) var(--d, 0s) both; }
+@keyframes draw-line {
+  0% { background-size: 0 1px, 0 1px; }
+  45% { background-size: 0 1px, 100% 1px; }
+  100% { background-size: 100% 1px, 100% 1px; }
+}
+/* 細い区切り線は、そのまま引くだけ */
+.js:not(.motion-off) :is(.flow > div, .skill-proof > div) {
+  border-top-color: transparent;
+  background: linear-gradient(var(--line), var(--line)) no-repeat 0 0 / 0 1px; background-origin: border-box;
+}
+.js:not(.motion-off) .in :is(.flow > div, .skill-proof > div) { animation: draw-thin .8s var(--ease) var(--d, .3s) both; }
+@keyframes draw-thin { from { background-size: 0 1px; } to { background-size: 100% 1px; } }
+.flow > div:nth-child(2), .skill-proof > div:nth-child(2) { --d: .42s; }
+.flow > div:nth-child(3), .skill-proof > div:nth-child(3) { --d: .54s; }
+.hero .proof { --d: 1.1s; }
+.step:nth-child(2), .skill:nth-child(2) { --d: .12s; }
+.step:nth-child(3), .skill:nth-child(3) { --d: .24s; }
+.step:nth-child(4), .skill:nth-child(4) { --d: .36s; }
+
+/* 画面：上から現像されるように出て、白黒から色が付く */
+.js:not(.motion-off) :is(.card-img, .hero-art, .pinned-img) img { clip-path: inset(0 0 100% 0); }
+.js:not(.motion-off) :is(.in .card-img, .hero.in .hero-art, .case-shot.in .pinned-img) img { animation: develop 1.2s var(--ease) var(--d, .2s) both; }
+.hero-art .hero-pc { --d: 1.2s; }
+.hero-art .hero-sp { --d: 1.55s; }
+.case-shot .pinned-img img { --d: .3s; }
+@keyframes develop {
+  0% { clip-path: inset(0 0 100% 0); filter: grayscale(1) brightness(1.5); }
+  55% { clip-path: inset(0); filter: grayscale(1) brightness(1.2); }
+  100% { clip-path: inset(0); filter: none; }
+}
+/* 画面の番号は、現像が終わってから付ける */
+.js:not(.motion-off) .case-shot:not(.in) .pin { animation: none; opacity: 0; }
+.js:not(.motion-off) .case-shot.in .pin { animation-delay: 1.3s; }
+.js:not(.motion-off) .case-shot.in .pin:nth-of-type(2) { animation-delay: 1.4s; }
+.js:not(.motion-off) .case-shot.in .pin:nth-of-type(3) { animation-delay: 1.5s; }
+.js:not(.motion-off) .case-shot.in .pin:nth-of-type(4) { animation-delay: 1.6s; }

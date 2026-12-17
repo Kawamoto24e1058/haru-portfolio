@@ -160,7 +160,7 @@ function contact() {
   <div class="reveal">
     <p class="sec-no">06</p>
     <h2 class="sec-h" id="contact-h">お話しできるのを、楽しみにしています。</h2>
-    <p class="contact-mail">${site.email.startsWith('TODO:') ? text(site.email) : `<a href="mailto:${esc(site.email)}">${esc(site.email)}</a>`}</p>
+    <p class="contact-mail">${site.email.startsWith('TODO:') ? text(site.email) : `<span class="ring"><a href="mailto:${esc(site.email)}">${esc(site.email)}</a><svg class="scribble-ring" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path pathLength="1" d="M168 7 C 80 2, 8 16, 7 40 C 6 66, 92 76, 162 74 C 236 72, 295 60, 293 35 C 291 13, 214 3, 118 10"/></svg></span>`}</p>
     <p class="contact-sub">${ext(site.github, 'GitHub')}</p>
   </div>
   ${memo(siteNotes.contact)}
@@ -194,11 +194,11 @@ function hero() {
     ['#case-mogiten', '2店舗・3日間', '文化祭で、模擬店の会計アプリを本番運用'],
     ['#more', `${dots.length}本`, '12か月（2025年12月〜2026年11月）に作ったもの'],
   ];
-  return `<section class="hero" id="hero" aria-labelledby="hero-h">
+  return `<section class="hero" id="hero" aria-labelledby="hero-h" data-ink>
   <div class="hero-text">
     <p class="hero-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span></p>
     <p class="hero-roles">${esc(site.roles)}</p>
-    <h1 class="hero-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span>実際に使われるアプリにする。</span></h1>
+    <h1 class="hero-h" id="hero-h"><span>現場の困りごとを聞いて、</span><span><em class="mark">実際に使われる<svg class="scribble" viewBox="0 0 300 14" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path pathLength="1" d="M3 9 C 60 4, 120 11, 180 7 S 260 4, 297 8"/></svg></em>アプリにする。</span></h1>
     <p class="hero-sub">${esc(site.sub)}</p>
     <ul class="proof" aria-label="実際に使われた実績">${proof.map(([href, n, d]) => `<li><a href="${href}"><b>${esc(n)}</b><span>${esc(d)}</span></a></li>`).join('')}</ul>
     <p class="hero-cta"><a class="btn" href="#work">代表作を見る（3つ）<span aria-hidden="true">↓</span></a></p>
@@ -283,7 +283,7 @@ function casePage(st: Story, i: number): Page {
     </dl>
     <p class="case-cta">${main ? ext(main.href, esc(main.label), 'btn') : ''}${main?.note ? `<span class="muted">${esc(main.note)}</span>` : ''}${others.map((l) => ext(l.href, esc(l.label), 'btn btn-ghost')).join('')}</p>
   </header>
-  <div class="case-shot vt-${st.slug}">${pinnedShot(st, t)}</div>
+  <div class="case-shot vt-${st.slug}" data-ink>${pinnedShot(st, t)}</div>
   <div class="case-body">
     ${t.sections!.map((s) => {
       const [no, name] = STEP_NAMES[s.key];
