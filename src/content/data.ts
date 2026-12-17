@@ -36,7 +36,7 @@ export interface Track {
   /** 振り返り（見出し・中身） */
   review?: [string, string][];
 }
-export interface Decision { title: string; before: string; after: string }
+export interface Decision { title: string; before: string; after: string; beforeLabel?: string; afterLabel?: string }
 export interface Fix { title: string; what: string; cause: string; fix: string }
 
 export const site = {
@@ -207,6 +207,18 @@ export const tracks: Track[] = [
         '2026年9月27日、近畿大学のLT会の当日に作り、そのまま発表した。',
         '触った人から「操作感が面白い」と言われた。',
       ] },
+    ],
+    constraints: [
+      ['お金', '自分で作るものは、無料の範囲で作るのが前提。'],
+      ['時間', 'LT会の当日に作り、そのまま発表する。'],
+    ],
+    decisions: [
+      { title: '手を動かす向き',
+        beforeLabel: '考えた案', before: '手を実際に奥へ動かして操作することも考えた。',
+        after: 'カメラでは奥行きの読み取りが不安定になるため、画面の上下で操作する形にした。' },
+      { title: 'つまめない人への配慮',
+        beforeLabel: '基本の操作', before: '指でつまんで、駒をつかむ。',
+        afterLabel: '足したこと', after: 'つまめない人のために、手をかざすだけでも操作できるようにした。' },
     ],
   },
   {

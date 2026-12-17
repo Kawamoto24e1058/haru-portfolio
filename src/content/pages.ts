@@ -250,7 +250,7 @@ function fixList(fixes: Fix[]): string {
 function decisionList(ds: Decision[]): string {
   return `<ul class="fixes">${ds.map((d) => `<li class="fix">
     <h3 class="fix-t">${esc(d.title)}</h3>
-    <dl class="flow"><div><dt>前</dt><dd>${esc(d.before)}</dd></div><div><dt>選んだ方法</dt><dd>${esc(d.after)}</dd></div></dl>
+    <dl class="flow"><div><dt>${esc(d.beforeLabel ?? '前')}</dt><dd>${esc(d.before)}</dd></div><div><dt>${esc(d.afterLabel ?? '選んだ方法')}</dt><dd>${esc(d.after)}</dd></div></dl>
   </li>`).join('')}</ul>`;
 }
 
