@@ -4,7 +4,7 @@
  *   /work/<slug>/     作品のケーススタディ（シフトアプリ・模擬店会計・Hand Chess）
  */
 import { buildDots } from '../lib/dots';
-import { type Fix, type Shot, type Story, type Track, process, profile, site, siteNotes, skills, stories, tracks } from './data';
+import { type Decision, type Fix, type Shot, type Story, type Track, process, profile, site, siteNotes, skills, stories, tracks } from './data';
 
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -246,6 +246,14 @@ function fixList(fixes: Fix[]): string {
   </li>`).join('')}</ol>`;
 }
 
+/** 作るときの判断。前のやり方（最初の案） → 選んだ方法 */
+function decisionList(ds: Decision[]): string {
+  return `<ul class="fixes">${ds.map((d) => `<li class="fix">
+    <h3 class="fix-t">${esc(d.title)}</h3>
+    <dl class="flow"><div><dt>前</dt><dd>${esc(d.before)}</dd></div><div><dt>選んだ方法</dt><dd>${esc(d.after)}</dd></div></dl>
+  </li>`).join('')}</ul>`;
+}
+
 function casePage(st: Story, i: number): Page {
   const t = track(st.slug);
   const next = stories[(i + 1) % stories.length];
@@ -283,6 +291,7 @@ function casePage(st: Story, i: number): Page {
         <p class="cs-no">${no}</p>
         <div><h2 class="cs-h" id="cs-${s.key}">${esc(name)}<span class="role">${esc(s.role)}</span></h2>
         ${s.body.map((p) => `<p>${esc(p)}</p>`).join('')}
+        ${s.key === 'plan' && t.decisions ? decisionList(t.decisions) : ''}
         ${s.key === 'ops' && t.fixes ? fixList(t.fixes) : ''}</div>
       </section>`;
     }).join('')}

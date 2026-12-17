@@ -29,7 +29,10 @@ export interface Track {
   plain?: boolean;
   /** 運用中に直した問題（起きたこと・原因・直し方） */
   fixes?: Fix[];
+  /** 作るときの判断（前のやり方・最初の案 → 選んだ方法） */
+  decisions?: Decision[];
 }
+export interface Decision { title: string; before: string; after: string }
 export interface Fix { title: string; what: string; cause: string; fix: string }
 
 export const site = {
@@ -73,6 +76,14 @@ export const tracks: Track[] = [
         '運用しながら、下の3つの問題を直した。',
         '店名と実際のデータは伏せ、架空のお店のデモ版で紹介している。',
       ] },
+    ],
+    decisions: [
+      { title: '希望の集め方',
+        before: 'LINEで希望を聞いていた。',
+        after: 'アプリから希望を出す形に変えた。集まった希望を、そのままシフトの生成に使える。' },
+      { title: '確定したシフトの知らせ方',
+        before: '最初は、LINEで知らせる予定だった。',
+        after: 'Webのプッシュ通知を使えるようにできたので、そちらを選んだ。' },
     ],
     fixes: [
       { title: '生成したシフトが、希望を無視する',
