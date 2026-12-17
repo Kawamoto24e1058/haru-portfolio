@@ -202,7 +202,7 @@ export const tracks: Track[] = [
   },
   {
     id: 'B3', side: 'B', slug: 'kaku-shogi', title: 'kaku-shogi', date: '2026-06-16',
-    lead: 'TODO:一行説明',
+    lead: '入力した言葉から、その言葉に合った能力を持つ駒を生成し、その駒で戦う将棋。',
     badges: ['更新中'], tech: [],
     note: '2026年6月から11月まで、更新を続けている。',
     links: [
@@ -327,7 +327,6 @@ export const profile = {
   ],
   said: ['行動力がある', '困ったときに頼れる'],
   likes: ['ゲーム', '映画', 'ビリヤード', 'ダーツ', 'サバゲー', 'バイク'],
-  intro: 'TODO:自己紹介の一行（例：桃山学院大学 経済学部・28卒。作ることが好きです。）',
 };
 
 export const process = {
