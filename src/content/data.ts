@@ -31,6 +31,8 @@ export interface Track {
   fixes?: Fix[];
   /** 作るときの判断（前のやり方・最初の案 → 選んだ方法） */
   decisions?: Decision[];
+  /** 作るときの制約（見出し・中身） */
+  constraints?: [string, string][];
 }
 export interface Decision { title: string; before: string; after: string }
 export interface Fix { title: string; what: string; cause: string; fix: string }
@@ -76,6 +78,10 @@ export const tracks: Track[] = [
         '運用しながら、下の3つの問題を直した。',
         '店名と実際のデータは伏せ、架空のお店のデモ版で紹介している。',
       ] },
+    ],
+    constraints: [
+      ['お金', '学生なので、無料でできる範囲で作る。'],
+      ['シフト', '一人ひとりの希望を反映する。未成年や新人は、基本的に1人にしない。'],
     ],
     decisions: [
       { title: '希望の集め方',

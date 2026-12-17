@@ -291,7 +291,8 @@ function casePage(st: Story, i: number): Page {
         <p class="cs-no">${no}</p>
         <div><h2 class="cs-h" id="cs-${s.key}">${esc(name)}<span class="role">${esc(s.role)}</span></h2>
         ${s.body.map((p) => `<p>${esc(p)}</p>`).join('')}
-        ${s.key === 'plan' && t.decisions ? decisionList(t.decisions) : ''}
+        ${s.key === 'plan' && t.constraints ? `<h3 class="sub-h">守る必要があったこと</h3><dl class="flow flow-plain">${t.constraints.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
+        ${s.key === 'plan' && t.decisions ? `<h3 class="sub-h">決めたこと</h3>${decisionList(t.decisions)}` : ''}
         ${s.key === 'ops' && t.fixes ? fixList(t.fixes) : ''}</div>
       </section>`;
     }).join('')}
