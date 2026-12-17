@@ -293,7 +293,8 @@ function casePage(st: Story, i: number): Page {
         ${s.body.map((p) => `<p>${esc(p)}</p>`).join('')}
         ${s.key === 'plan' && t.constraints ? `<h3 class="sub-h">守る必要があったこと</h3><dl class="flow flow-plain">${t.constraints.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
         ${s.key === 'plan' && t.decisions ? `<h3 class="sub-h">決めたこと</h3>${decisionList(t.decisions)}` : ''}
-        ${s.key === 'ops' && t.fixes ? fixList(t.fixes) : ''}</div>
+        ${s.key === 'ops' && t.fixes ? `<h3 class="sub-h">運用中に直したこと</h3>${fixList(t.fixes)}` : ''}
+        ${s.key === 'ops' && t.review ? `<h3 class="sub-h">振り返り</h3><dl class="flow flow-plain">${t.review.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}</div>
       </section>`;
     }).join('')}
     ${extraShots.map((s) => `<figure class="extra reveal">${shotImg(s)}</figure>`).join('')}

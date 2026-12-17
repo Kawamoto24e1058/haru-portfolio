@@ -33,6 +33,8 @@ export interface Track {
   decisions?: Decision[];
   /** 作るときの制約（見出し・中身） */
   constraints?: [string, string][];
+  /** 振り返り（見出し・中身） */
+  review?: [string, string][];
 }
 export interface Decision { title: string; before: string; after: string }
 export interface Fix { title: string; what: string; cause: string; fix: string }
@@ -75,9 +77,14 @@ export const tracks: Track[] = [
       ] },
       { key: 'ops', role: '運用・社内SE', title: '運用と結果', body: [
         '約1週間で形にし、約1か月後から本番で運用。約10人が、約4か月使っている。',
-        '運用しながら、下の3つの問題を直した。',
+        '運用しながら、3つの問題を直した。',
         '店名と実際のデータは伏せ、架空のお店のデモ版で紹介している。',
       ] },
+    ],
+    review: [
+      ['よい点', '店長の手間が減った。希望をカレンダーの形で見られるので、分かりやすくなった。'],
+      ['課題', '希望の提出とシフトの生成は、まだ完璧ではない。'],
+      ['次の改善', '希望を出す画面に自分のカレンダーの予定を取り込み、予定を見ながら希望を考えられるようにしたい。'],
     ],
     constraints: [
       ['お金', '学生なので、無料でできる範囲で作る。'],
