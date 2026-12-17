@@ -18,6 +18,12 @@
     if (localStorage.getItem('notes') === 'on') document.documentElement.classList.add('notes-on');
   } catch (e) {}
   document.documentElement.classList.add('js');
+  // 「出来上がっていく」演出の準備。スクリプトが動かなかったときは、3秒で完成した形に戻す
+  var h = document.documentElement;
+  if (!h.classList.contains('motion-off')) {
+    h.classList.add('building');
+    setTimeout(function () { if (!h.classList.contains('build-on')) h.classList.remove('building'); }, 3000);
+  }
 </script>
 </head>
 <body data-page="%PAGE%">

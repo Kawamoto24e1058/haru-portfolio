@@ -194,7 +194,7 @@ function hero() {
     ['#case-mogiten', '2店舗・3日間', '文化祭で、模擬店の会計アプリを本番運用'],
     ['#more', `${dots.length}本`, '12か月（2025年12月〜2026年11月）に作ったもの'],
   ];
-  return `<section class="hero" id="hero" aria-labelledby="hero-h" data-ink>
+  return `<section class="hero" id="hero" aria-labelledby="hero-h">
   <div class="hero-text">
     <p class="hero-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span></p>
     <p class="hero-roles">${esc(site.roles)}</p>
@@ -283,7 +283,7 @@ function casePage(st: Story, i: number): Page {
     </dl>
     <p class="case-cta">${main ? ext(main.href, esc(main.label), 'btn') : ''}${main?.note ? `<span class="muted">${esc(main.note)}</span>` : ''}${others.map((l) => ext(l.href, esc(l.label), 'btn btn-ghost')).join('')}</p>
   </header>
-  <div class="case-shot vt-${st.slug}" data-ink>${pinnedShot(st, t)}</div>
+  <div class="case-shot vt-${st.slug}">${pinnedShot(st, t)}</div>
   <div class="case-body">
     ${t.sections!.map((s) => {
       const [no, name] = STEP_NAMES[s.key];

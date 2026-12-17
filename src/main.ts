@@ -2,6 +2,7 @@ import './styles/main.css';
 import { Band } from './lib/band';
 import { RANGE_DAYS, buildDots } from './lib/dots';
 import { isMotionOff, onMotion, setMotionOff } from './lib/motion';
+import { initBuild } from './lib/build';
 import { initialQuality, onQuality } from './lib/perf';
 
 initialQuality();
@@ -17,38 +18,8 @@ function initPins() {
 }
 
 // ---------- スクロールで、各ブロックを順に見せる ----------
-/**
- * 見出しを1文字ずつに分け、スクロールで「書かれていく」ようにする。
- * 読み上げは見出し全体の aria-label で行い、1文字ずつの span は読み上げない
- */
-function initInk() {
-  document.querySelectorAll<HTMLElement>('.hero-h, .sec-h, .case-h').forEach((h) => {
-    h.setAttribute('aria-label', (h.textContent ?? '').trim());
-    let i = 0;
-    const walk = (n: Node) => {
-      for (const c of [...n.childNodes]) {
-        if (c.nodeType === Node.TEXT_NODE) {
-          const frag = document.createDocumentFragment();
-          for (const ch of c.textContent ?? '') {
-            if (/\s/.test(ch)) { frag.append(ch); continue; }
-            const s = document.createElement('span');
-            s.className = 'ch';
-            s.textContent = ch;
-            s.setAttribute('aria-hidden', 'true');
-            s.style.setProperty('--i', String(i++));
-            frag.append(s);
-          }
-          c.replaceWith(frag);
-        } else if (c instanceof HTMLElement) walk(c); // 下線の SVG はそのまま
-      }
-    };
-    walk(h);
-    h.dataset.ink = '';
-  });
-}
-
 function initReveal() {
-  const els = document.querySelectorAll<HTMLElement>('.reveal, [data-ink]');
+  const els = document.querySelectorAll<HTMLElement>('.reveal');
   if (!('IntersectionObserver' in window)) { els.forEach((e) => e.classList.add('in')); return; }
   const io = new IntersectionObserver((list) => {
     for (const en of list) if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
@@ -99,8 +70,8 @@ function initNav() {
 if (page === 'home') initNav();
 initBand();
 initPins();
-initInk();
 initReveal();
+initBuild();
 
 // ---------- 設計メモ（このサイト自体の設計意図を重ねて表示） ----------
 const notesBtn = document.getElementById('notes-btn')!;
