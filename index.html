@@ -18,6 +18,14 @@
     if (localStorage.getItem('notes') === 'on') document.documentElement.classList.add('notes-on');
   } catch (e) {}
   document.documentElement.classList.add('js');
+  // トップを初めて開いたときだけ、登場演出を入れる（同じタブで2回目以降は入れない）
+  try {
+    var hh = document.documentElement;
+    if (location.pathname === '/' && !hh.classList.contains('motion-off') && !sessionStorage.getItem('intro')) {
+      hh.classList.add('intro');
+      sessionStorage.setItem('intro', '1');
+    }
+  } catch (e) {}
 </script>
 </head>
 <body data-page="%PAGE%">

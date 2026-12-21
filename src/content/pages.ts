@@ -191,12 +191,15 @@ function contact() {
 
 function work() {
   return `<section class="sec" id="work" aria-labelledby="work-h">
+  <div class="hs"><div class="hs-stick">
   <div class="sec-head reveal">
     <p class="sec-no">01</p>
     <h2 class="sec-h" id="work-h">代表作</h2>
     <p class="sec-lead">カードを押すと、作った理由・判断・直したことまで読めます。</p>
   </div>
   <ol class="cards">${stories.map(caseCard).join('')}</ol>
+  <div class="hs-nav" aria-hidden="true"><span class="hs-count"><b>01</b> / ${String(stories.length).padStart(2, '0')}</span><span class="hs-bar"><i></i></span><span class="hs-tip">スクロールで次の作品へ</span></div>
+  </div></div>
   ${nextHint('#can', '02', 'できること')}
   ${memo(siteNotes.work)}
 </section>`;

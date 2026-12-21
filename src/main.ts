@@ -41,6 +41,78 @@ function initFx() {
   });
 }
 
+// ---------- 代表作：縦にスクロールすると、横に流れる展示（広い画面・演出オンのときだけ） ----------
+function initShowcase() {
+  const hs = document.querySelector<HTMLElement>('.hs');
+  const track = hs?.querySelector<HTMLElement>('.cards');
+  if (!hs || !track) return;
+  const cards = [...track.querySelectorAll<HTMLElement>('.card')];
+  const count = hs.querySelector<HTMLElement>('.hs-count b');
+  const bar = hs.querySelector<HTMLElement>('.hs-bar i');
+  const wide = matchMedia('(min-width: 900px) and (min-height: 600px)');
+  let on = false;
+  let dist = 0;
+  let raf = 0;
+  const layout = () => {
+    const want = wide.matches && !isMotionOff();
+    if (want !== on) {
+      on = want;
+      root.classList.toggle('hs-on', on);
+      if (!on) {
+        hs.style.removeProperty('height');
+        track.style.removeProperty('transform');
+        cards.forEach((c) => c.style.removeProperty('--z'));
+      }
+    }
+    if (!on) return;
+    dist = Math.max(0, track.scrollWidth - innerWidth);
+    hs.style.setProperty('height', `${innerHeight + dist}px`);
+    update();
+  };
+  const update = () => {
+    raf = 0;
+    if (!on) return;
+    const top = hs.getBoundingClientRect().top;
+    const p = Math.min(1, Math.max(0, -top / Math.max(1, dist)));
+    track.style.setProperty('transform', `translate3d(${(-p * dist).toFixed(1)}px, 0, 0)`);
+    // 真ん中に近いカードほど大きく、はっきり見せる（奥行き）
+    const mid = innerWidth / 2;
+    let best = 0;
+    let bestD = Infinity;
+    cards.forEach((c, k) => {
+      const r = c.getBoundingClientRect();
+      const d = Math.abs(r.left + r.width / 2 - mid) / innerWidth;
+      if (d < bestD) { bestD = d; best = k; }
+      c.style.setProperty('--z', Math.min(1, d * 1.6).toFixed(3));
+    });
+    if (count) count.textContent = String(best + 1).padStart(2, '0');
+    bar?.style.setProperty('transform', `scaleX(${p.toFixed(3)})`);
+  };
+  const kick = () => { if (on && !raf) raf = requestAnimationFrame(update); };
+  addEventListener('scroll', kick, { passive: true });
+  addEventListener('resize', layout);
+  wide.addEventListener('change', layout);
+  onMotion(layout);
+  // 書体の読み込みなどで幅が変わったら、流れる距離を測り直す
+  if ('ResizeObserver' in window) new ResizeObserver(() => { if (on) layout(); }).observe(track);
+  // キーボードで横にあるカードへ移ったときは、その位置まで縦にスクロールする
+  track.addEventListener('focusin', (e) => {
+    if (!on) return;
+    const c = (e.target as HTMLElement).closest<HTMLElement>('.card');
+    if (!c) return;
+    const k = cards.indexOf(c);
+    const y = hs.getBoundingClientRect().top + scrollY + (dist * k) / Math.max(1, cards.length - 1);
+    scrollTo({ top: y, behavior: 'auto' });
+  });
+  layout();
+}
+
+// ---------- 最初に開いたときの登場演出が終わったら、印を外す ----------
+function initIntro() {
+  if (!root.classList.contains('intro')) return;
+  setTimeout(() => root.classList.remove('intro'), 2200);
+}
+
 // ---------- 数字が数え上がる（約10人・3日間・58本） ----------
 function initCount() {
   const els = document.querySelectorAll<HTMLElement>('.count');
@@ -106,6 +178,8 @@ function initNav() {
 if (page === 'home') initNav();
 initPins();
 initReveal();
+initShowcase();
+initIntro();
 initFx();
 initCount();
 initDetail();
