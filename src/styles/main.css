@@ -372,7 +372,7 @@ mark.todo { background: repeating-linear-gradient(-45deg, #FFF3B0 0 6px, #FFE873
   --accent: #18181B; --inv: #FFFFFF; --memo: #C93A17; --memo-bg: rgba(201, 58, 23, .06);
   --c-shift: #F97362; --hl: #D04A2F;
   --grad: linear-gradient(90deg, #D9472B, #7C6CF0);
-  --tile: rgba(255, 255, 255, .66); --tile-b: rgba(255, 255, 255, .95);
+  --tile: rgba(255, 255, 255, .74); --tile-b: rgba(255, 255, 255, .95);
   --shadow: 0 10px 40px rgba(24, 24, 27, .06); --r: 26px;
   --sk: rgba(24, 24, 27, .07); --wire: rgba(217, 71, 43, .55);
   --wrap: min(1200px, 100% - 48px);
@@ -384,18 +384,18 @@ mark.todo { background: repeating-linear-gradient(-45deg, #FFF3B0 0 6px, #FFE873
 @media (max-width: 760px) { :root { --wrap: calc(100% - 32px); --r: 22px; } }
 
 /* 地：淡い光が3か所ににじむ */
-body {
+body { background: var(--bg); }
+/* 光は画面に固定した1枚の層に描く（スクロールのたびに描き直さないため） */
+html::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; will-change: transform;
   background:
     radial-gradient(640px 640px at 0% 0%, rgba(255, 210, 186, .6), transparent 70%),
     radial-gradient(600px 600px at 100% 22%, rgba(214, 208, 255, .6), transparent 70%),
-    radial-gradient(640px 520px at 45% 100%, rgba(200, 238, 224, .55), transparent 70%),
-    var(--bg);
-  background-attachment: fixed;
+    radial-gradient(640px 520px at 45% 100%, rgba(200, 238, 224, .55), transparent 70%);
 }
 /* ガラスの板 */
 .tile, .proof a, .skill, .split-col, .me-grid, .band, .fix, .case-next a {
   background: var(--tile); border: 1px solid var(--tile-b); border-radius: var(--r); box-shadow: var(--shadow);
-  -webkit-backdrop-filter: blur(18px); backdrop-filter: blur(18px);
 }
 
 /* ---------- 上の帯：浮いた板。読む順番と今いる章 ---------- */
@@ -461,8 +461,7 @@ body {
 }
 .hero-art::after {
   content: ''; position: absolute; left: 10%; right: 0; bottom: -40px; height: 70%; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(139, 124, 246, .35), rgba(249, 115, 98, .18) 60%, transparent);
-  filter: blur(30px);
+  background: radial-gradient(closest-side, rgba(139, 124, 246, .3), rgba(249, 115, 98, .14) 55%, transparent);
 }
 .hero-cap { position: absolute; z-index: 3; left: 30px; top: 26px; right: 90px; display: block; line-height: 1.5; }
 .hero-cap small { display: block; font-size: 12.5px; color: var(--sub); }
@@ -756,13 +755,13 @@ body {
 }
 .contact-box::before {
   content: ''; position: absolute; right: -120px; top: -160px; width: 520px; height: 520px; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(124, 108, 240, .45), rgba(249, 115, 98, .2) 60%, transparent); filter: blur(20px);
+  background: radial-gradient(closest-side, rgba(124, 108, 240, .42), rgba(249, 115, 98, .18) 55%, transparent);
 }
 .contact-box > * { position: relative; }
 @media (max-width: 760px) { .contact-box { padding: 44px 24px; } }
 @supports (animation-timeline: view()) {
   .js:not(.motion-off) .contact-box { animation: widen linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
-  @keyframes widen { from { clip-path: inset(0 12% round 64px); transform: translateY(40px); } to { clip-path: inset(0 0 round 32px); transform: none; } }
+  @keyframes widen { from { transform: translateY(40px) scale(.86); } to { transform: none; } }
 }
 
 /* ===== 作品ページ：要約 → 担当した範囲 → 見どころ3つ → くわしく読む ===== */
