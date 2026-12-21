@@ -688,28 +688,47 @@ html::before {
   @keyframes lift { to { translate: 0 -18%; } }
 }
 
-/* できること：1 → 2 → 3 → 4 を線でつなぐ */
-.pipe { position: relative; width: var(--wrap); margin: 0 auto; }
-.pipe .skills { width: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.skill { position: relative; padding-top: 22px; }
+/* できること：左に4段階の目次（今読んでいる段階が光る）、右にカードを縦に並べる */
+.pipe { position: relative; width: var(--wrap); margin: 0 auto; display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 0 56px; align-items: start; }
+.pipe .skills { width: auto; grid-template-columns: 1fr; gap: 18px; }
+.pipe-nav { position: sticky; top: 130px; }
+.pipe-say { margin: 0 0 28px; font-size: 26px; font-weight: 700; line-height: 1.45; }
+.pipe-steps { position: relative; }
+.pipe-steps ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pipe-steps a {
+  display: grid; grid-template-columns: 40px auto 1fr; align-items: center; gap: 0 14px; padding: 10px 0;
+  color: var(--sub); text-decoration: none; opacity: .55; transition: opacity .3s, color .3s;
+}
+.pipe-steps a:hover, .pipe-steps a:focus-visible, .pipe-steps a[aria-current] { opacity: 1; color: var(--ink); }
+.pn-no {
+  position: relative; z-index: 1; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%;
+  background: #fff; border: 1.5px solid rgba(24, 24, 27, .18); font: 700 14px var(--mono); transition: background .3s, color .3s, border-color .3s;
+}
+.pipe-steps a[aria-current] .pn-no { background: var(--ink); border-color: var(--ink); color: #fff; }
+.pn-a { font-size: 20px; font-weight: 700; }
+.pn-r { font-size: 12.5px; }
+.pipe-line { position: absolute; left: 19px; top: 30px; bottom: 30px; width: 2px; background: rgba(24, 24, 27, .1); pointer-events: none; }
+.pipe-line i { position: absolute; inset: 0; background: linear-gradient(180deg, #D9472B, #7C6CF0); transform-origin: 50% 0; transform: scaleY(var(--p, 0)); }
+.skill { position: relative; padding: 28px 32px 24px; scroll-margin-top: 130px; }
+.skill-head { gap: 14px; }
 .skill-no {
-  position: relative; z-index: 1; width: 40px; height: 40px; margin-bottom: 16px; display: grid; place-items: center;
-  border-radius: 50%; background: var(--ink); color: #fff; font: 700 14px var(--mono);
+  width: 36px; height: 36px; margin: 0; display: grid; place-items: center; flex: none;
+  border-radius: 50%; background: var(--ink); color: #fff; font: 700 13px var(--mono);
 }
-.skill-a { font-size: 22px; }
-.skill-what { font-size: 14.5px; line-height: 1.75; }
-.skill-proof > div { grid-template-columns: 1fr; gap: 0; font-size: 13px; line-height: 1.7; padding: 9px 0; }
-.skill-proof dt { font-size: 11.5px; }
-.pipe-line { position: absolute; z-index: 2; left: 48px; right: 48px; top: 42px; height: 2px; background: rgba(24, 24, 27, .1); pointer-events: none; }
-.pipe-line i { position: absolute; inset: 0; background: var(--grad); transform-origin: 0 50%; }
-.js.fx:not(.motion-off) .skill:not(.on) { opacity: 0; transform: translateX(-40px); }
-.js.fx:not(.motion-off) .skill { transition: opacity .7s var(--ease) calc(var(--d, 0ms) * 2.4), transform .9s var(--ease) calc(var(--d, 0ms) * 2.4); }
-@supports (animation-timeline: view()) {
-  .js:not(.motion-off) .pipe-line i { animation: fill-x linear both; animation-timeline: view(); animation-range: entry 100% cover 70%; }
-  @keyframes fill-x { from { transform: scaleX(0); } }
+.skill-a { font-size: 24px; }
+.skill-what { margin-top: 14px; font-size: 16px; line-height: 1.8; }
+.skill-proof > div { grid-template-columns: 9em 1fr; gap: 16px; font-size: 14px; line-height: 1.75; padding: 11px 0; }
+.skill-proof dt { font-size: 12.5px; padding-top: 2px; }
+.js.fx:not(.motion-off) .skill:not(.on) { opacity: 0; transform: translateY(28px); }
+.js.fx:not(.motion-off) .skill { transition: opacity .7s var(--ease), transform .9s var(--ease); }
+@media (max-width: 900px) {
+  .pipe { grid-template-columns: 1fr; }
+  .pipe-nav { display: none; }
 }
-@media (max-width: 1000px) { .pipe .skills { grid-template-columns: 1fr 1fr; } .pipe-line { display: none; } }
-@media (max-width: 640px) { .pipe .skills { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .skill { padding: 22px 20px 16px; }
+  .skill-proof > div { grid-template-columns: 1fr; gap: 2px; }
+}
 
 /* 進め方：左右に分かれる */
 .js.fx:not(.motion-off) .split-col { transition: opacity .8s var(--ease), transform 1s var(--ease); }
@@ -895,26 +914,3 @@ html::before {
   }
 }
 
-/* ===== できること：1つの束から、4枚が順に配られる =====
-   --p（0〜1）は main.ts が決める。0〜0.3：真ん中で束になっている / 0.3〜0.9：1枚ずつ席へ / 0.75〜1：線がつながる。 */
-.pipe-say { display: none; }
-.pipe.deal { --p: 0; }
-.pipe.deal .pipe-say {
-  display: block; position: absolute; z-index: 6; left: 50%; top: 46%; transform: translate(-50%, -50%);
-  margin: 0; text-align: center; font-size: clamp(28px, 3vw, 40px); font-weight: 700; line-height: 1.35; pointer-events: none;
-  opacity: clamp(0, calc(1 - (var(--p) - .3) / .12), 1);
-  text-shadow: 0 2px 24px rgba(255, 255, 255, .9);
-}
-.js.fx:not(.motion-off) .pipe.deal .skill {
-  --q: clamp(0, calc((var(--p) - .36 - var(--k) * .1) / .3), 1);
-  opacity: 1; transition: none; z-index: calc(4 - var(--k)); background: #FCFCFB;
-  transform:
-    translate(calc(var(--dx) * (1 - var(--q))), calc((1 - var(--q)) * (24px + var(--k) * -6px)))
-    rotate(calc((1 - var(--q)) * (var(--k) * 4deg - 6deg)))
-    scale(calc(1 - (1 - var(--q)) * .12));
-  box-shadow: 0 calc(10px + (1 - var(--q)) * 20px) calc(40px + (1 - var(--q)) * 20px) rgba(24, 24, 27, calc(.06 + (1 - var(--q)) * .08));
-}
-/* 束の間は、中身を少し隠して「カードの裏」のように見せる */
-.js.fx:not(.motion-off) .pipe.deal .skill > * { opacity: clamp(.08, calc((var(--p) - .4 - var(--k) * .1) / .2), 1); }
-.js.fx:not(.motion-off) .pipe.deal .skill-no { opacity: 1; }
-.pipe.deal .pipe-line i { animation: none; transform: scaleX(clamp(0, calc((var(--p) - .78) / .2), 1)); }

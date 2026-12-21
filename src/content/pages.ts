@@ -62,11 +62,15 @@ function can() {
     <p class="sec-lead">企画から運用まで、1人で回しています。4つの段階ごとに、どの作品で何をしたかを並べます。</p>
   </div>
   <div class="pipe">
-    <p class="pipe-say" aria-hidden="true">企画から運用まで、<br>1人で。</p>
-    <div class="pipe-line" aria-hidden="true"><i></i></div>
-    <ol class="skills">${skills.map((k, n) => `<li class="skill">
-      <p class="skill-no" aria-hidden="true">${n + 1}</p>
-      <div class="skill-head"><h3 class="skill-a">${esc(k.area)}</h3><span class="role">${esc(k.role)}</span></div>
+    <nav class="pipe-nav" aria-label="できることの4段階">
+      <p class="pipe-say">企画から運用まで、<br>1人で。</p>
+      <div class="pipe-steps">
+        <div class="pipe-line" aria-hidden="true"><i></i></div>
+        <ol>${skills.map((k, n) => `<li><a href="#skill-${n + 1}"${n === 0 ? ' aria-current="step"' : ''}><span class="pn-no" aria-hidden="true">${n + 1}</span><span class="pn-a">${esc(k.area)}</span><span class="pn-r">${esc(k.role)}</span></a></li>`).join('')}</ol>
+      </div>
+    </nav>
+    <ol class="skills">${skills.map((k, n) => `<li class="skill" id="skill-${n + 1}">
+      <div class="skill-head"><p class="skill-no" aria-hidden="true">${n + 1}</p><h3 class="skill-a">${esc(k.area)}</h3><span class="role">${esc(k.role)}</span></div>
       <p class="skill-what">${esc(k.what)}</p>
       <dl class="skill-proof">${k.proof.map(([w, d]) => `<div><dt>${esc(w)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>
     </li>`).join('')}</ol>
