@@ -62,6 +62,7 @@ function can() {
     <p class="sec-lead">企画から運用まで、1人で回しています。4つの段階ごとに、どの作品で何をしたかを並べます。</p>
   </div>
   <div class="pipe">
+    <p class="pipe-say" aria-hidden="true">企画から運用まで、<br>1人で。</p>
     <div class="pipe-line" aria-hidden="true"><i></i></div>
     <ol class="skills">${skills.map((k, n) => `<li class="skill">
       <p class="skill-no" aria-hidden="true">${n + 1}</p>

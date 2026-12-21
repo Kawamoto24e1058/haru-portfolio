@@ -107,6 +107,40 @@ function initShowcase() {
   layout();
 }
 
+// ---------- できること：1つの束から、4枚が順に配られる（広い画面・演出オンのときだけ） ----------
+function initDeal() {
+  const pipe = document.querySelector<HTMLElement>('.pipe');
+  if (!pipe) return;
+  const cards = [...pipe.querySelectorAll<HTMLElement>('.skill')];
+  const wide = matchMedia('(min-width: 1000px)');
+  let on = false;
+  let raf = 0;
+  const layout = () => {
+    const want = wide.matches && !isMotionOff();
+    if (want !== on) { on = want; pipe.classList.toggle('deal', on); }
+    if (!on) return;
+    // 束の位置（真ん中）から、それぞれの席までの距離（transform に左右されない offsetLeft で測る）
+    const cx = pipe.offsetWidth / 2;
+    cards.forEach((c, k) => {
+      c.style.setProperty('--dx', `${(cx - (c.offsetLeft + c.offsetWidth / 2)).toFixed(0)}px`);
+      c.style.setProperty('--k', String(k));
+    });
+    update();
+  };
+  const update = () => {
+    raf = 0;
+    if (!on) return;
+    const r = pipe.getBoundingClientRect();
+    const p = Math.min(1, Math.max(0, (innerHeight * 0.72 - r.top) / (innerHeight * 0.55)));
+    pipe.style.setProperty('--p', p.toFixed(3));
+  };
+  addEventListener('scroll', () => { if (on && !raf) raf = requestAnimationFrame(update); }, { passive: true });
+  addEventListener('resize', layout);
+  wide.addEventListener('change', layout);
+  onMotion(layout);
+  layout();
+}
+
 // ---------- 最初に開いたときの登場演出が終わったら、印を外す ----------
 function initIntro() {
   if (!root.classList.contains('intro')) return;
@@ -179,6 +213,7 @@ if (page === 'home') initNav();
 initPins();
 initReveal();
 initShowcase();
+initDeal();
 initIntro();
 initFx();
 initCount();
