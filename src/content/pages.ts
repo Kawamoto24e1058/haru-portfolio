@@ -59,13 +59,17 @@ function can() {
   <div class="sec-head reveal">
     <p class="sec-no">02</p>
     <h2 class="sec-h" id="can-h">できること</h2>
-    <p class="sec-lead">企画・設計・実装・運用の4つに分けて、どの作品で何をしたかを並べます。</p>
+    <p class="sec-lead">企画から運用まで、1人で回しています。4つの段階ごとに、どの作品で何をしたかを並べます。</p>
   </div>
-  <ol class="skills reveal">${skills.map((k) => `<li class="skill">
-    <div class="skill-head"><h3 class="skill-a">${esc(k.area)}</h3><span class="role">${esc(k.role)}</span></div>
-    <p class="skill-what">${esc(k.what)}</p>
-    <dl class="skill-proof">${k.proof.map(([w, d]) => `<div><dt>${esc(w)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>
-  </li>`).join('')}</ol>
+  <div class="pipe">
+    <div class="pipe-line" aria-hidden="true"><i></i></div>
+    <ol class="skills">${skills.map((k, n) => `<li class="skill">
+      <p class="skill-no" aria-hidden="true">${n + 1}</p>
+      <div class="skill-head"><h3 class="skill-a">${esc(k.area)}</h3><span class="role">${esc(k.role)}</span></div>
+      <p class="skill-what">${esc(k.what)}</p>
+      <dl class="skill-proof">${k.proof.map(([w, d]) => `<div><dt>${esc(w)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>
+    </li>`).join('')}</ol>
+  </div>
   ${nextHint('#how', '03', '進め方')}
   ${memo(siteNotes.can)}
 </section>`;
@@ -75,7 +79,7 @@ function can() {
 function caseCard(st: Story, i: number) {
   const t = track(st.slug);
   const s = t.shots![0];
-  return `<li class="card c-${st.slug}${i === 0 ? ' is-lead' : ''} reveal" id="case-${st.slug}">
+  return `<li class="card c-${st.slug}${i === 0 ? ' is-lead' : ''}" id="case-${st.slug}">
     <a class="card-a" href="${workPath(st.slug)}">
       <div class="card-img vt-${st.slug}">${i === 0 ? '<span class="card-tag">★ おすすめ</span>' : ''}${shotImg(s)}</div>
       <div class="card-text">
@@ -87,6 +91,19 @@ function caseCard(st: Story, i: number) {
       </div>
     </a>
   </li>`;
+}
+
+/** 月ごとに作った本数。名前は出さず、量と時期だけを見せる */
+function monthBars() {
+  const dots = buildDots();
+  const months: { label: string; n: number }[] = [];
+  for (let k = 0; k < 12; k++) {
+    const d = new Date(Date.UTC(2025, 11 + k, 1));
+    const key = d.toISOString().slice(0, 7);
+    months.push({ label: `${d.getUTCMonth() + 1}月`, n: dots.filter((x) => x.date.startsWith(key)).length });
+  }
+  const max = Math.max(...months.map((m) => m.n), 1);
+  return `<ol class="bars" aria-label="月ごとに作った本数">${months.map((m, k) => `<li class="bar" data-h="${Math.round((m.n / max) * 100)}" data-k="${k}"><span class="bar-n">${m.n}</span><span class="bar-c" aria-hidden="true"><i></i></span><span class="bar-m">${m.label}${k === 0 ? '<small>2025</small>' : k === 1 ? '<small>2026</small>' : ''}</span><span class="vh">に${m.n}本</span></li>`).join('')}</ol>`;
 }
 
 function moreWorks() {
@@ -107,14 +124,15 @@ function moreWorks() {
   <div class="sec-head reveal">
     <p class="sec-no">MORE</p>
     <h2 class="sec-h" id="more-h">ほかにも、作り続けています。</h2>
-    <p class="sec-lead">2025年12月から2026年11月までに作った、動く可能性のあるもの<b>58本</b>（公開${pub}本、非公開${dots.length - pub}本）。点1つが1本です。</p>
   </div>
-  <div class="band reveal">
-    <canvas id="band-canvas" tabindex="0" role="img" aria-label="作った日の順に並んだ58本の制作物。2025年12月から2026年11月まで、ほぼ毎月作っている"></canvas>
-    <div class="tip" id="tip" role="status" hidden></div>
-    <p class="band-hint">点にカーソルを重ねる（またはタップ、矢印キー）と、作品名が出ます。非公開のものは名前を伏せています。</p>
+  <div class="more-grid">
+    <div class="tally reveal">
+      <p class="tally-n"><b class="count">${dots.length}</b>本</p>
+      <p class="tally-d">2025年12月〜2026年11月の12か月に作った、動く可能性のあるもの（公開${pub}本・非公開${dots.length - pub}本）。ほぼ毎月作っています。</p>
+      ${monthBars()}
+    </div>
+    <ul class="more-list">${rows}</ul>
   </div>
-  <ul class="more-list reveal">${rows}</ul>
   <p class="more-gh reveal">${ext(site.github, 'GitHub ですべて見る')}</p>
   ${memo(siteNotes.more)}
 </section>`;
@@ -131,7 +149,7 @@ function how() {
     <div class="loop-line" aria-hidden="true"><i class="loop-dot"></i><span class="loop-back">くり返す ↺</span></div>
     <ol class="steps">${process.steps.map((s) => `<li class="step"><span class="step-no">${s.no}</span><h3 class="step-t">${esc(s.title)}</h3><p>${esc(s.body)}</p></li>`).join('')}</ol>
   </div>
-  <div class="split reveal">${process.ai.map((g, i) => `<div class="split-col${i ? ' is-me' : ''}"><h3 class="split-h">${esc(g.who)}</h3><ul>${g.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
+  <div class="split">${process.ai.map((g, i) => `<div class="split-col${i ? ' is-me' : ''}"><h3 class="split-h">${esc(g.who)}</h3><ul>${g.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
   <p class="how-note reveal">${esc(process.tools)} ${esc(process.meta)}</p>
   ${nextHint('#me', '04', '人となり')}
   ${memo(siteNotes.how)}
@@ -146,7 +164,7 @@ function me() {
     <p class="sec-lead">${esc(profile.headline)}</p>
   </div>
   <div class="me-grid reveal">
-    <div class="me-body">${profile.body.slice(0, 2).map((p) => `<p>${esc(p)}</p>`).join('')}</div>
+    <div class="me-body">${profile.body.slice(0, 2).map((p) => `<p class="read">${esc(p)}</p>`).join('')}</div>
     <dl class="me-kv">
       <div><dt>所属</dt><dd>${esc(site.affiliation)}</dd></div>
       <div><dt>周りから</dt><dd>${profile.said.map((x) => `「${esc(x)}」`).join(' ')}と言われます</dd></div>
@@ -161,7 +179,7 @@ function me() {
 
 function contact() {
   return `<section class="sec sec-contact" id="contact" aria-labelledby="contact-h">
-  <div class="reveal">
+  <div class="contact-box">
     <p class="sec-no">CONTACT</p>
     <h2 class="sec-h" id="contact-h">お話しできるのを、楽しみにしています。</h2>
     <p class="contact-mail">${site.email.startsWith('TODO:') ? text(site.email) : `<span class="ring"><a href="mailto:${esc(site.email)}">${esc(site.email)}</a><svg class="scribble-ring" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path pathLength="1" d="M168 7 C 80 2, 8 16, 7 40 C 6 66, 92 76, 162 74 C 236 72, 295 60, 293 35 C 291 13, 214 3, 118 10"/></svg></span>`}</p>
@@ -214,7 +232,7 @@ function hero() {
   ${memo(siteNotes.hero)}
   ${memo(siteNotes.nav)}
 </section>
-<ul class="proof reveal" aria-label="実際に使われた実績">${proof.map(([href, n, d]) => `<li><a href="${href}"><b>${esc(n)}</b><span>${esc(d)}</span></a></li>`).join('')}</ul>
+<ul class="proof reveal" aria-label="実際に使われた実績">${proof.map(([href, n, d]) => `<li><a href="${href}"><b class="count">${esc(n)}</b><span>${esc(d)}</span></a></li>`).join('')}</ul>
 `;
 }
 
@@ -259,40 +277,71 @@ function decisionList(ds: Decision[]): string {
   </li>`).join('')}</ul>`;
 }
 
+/** 見どころ（3つ）。どれもデータに書いた事実から作り、押すと「くわしく読む」の該当箇所へ進む */
+function highlights(st: Story, t: Track): string {
+  const cards: { k: string; h: string; items: string[]; to: string }[] = [];
+  if (t.decisions) cards.push({ k: '判断', h: `作るときに決めたこと ${t.decisions.length}つ`, items: t.decisions.map((d) => `${d.title}：${d.after}`), to: 'cs-plan' });
+  if (t.fixes) cards.push({ k: '運用', h: `運用中に直したこと ${t.fixes.length}つ`, items: t.fixes.map((f) => (t.fixes!.length === 1 ? `${f.title}：${f.fix}` : f.title)), to: 'cs-ops' });
+  else cards.push({ k: '画面', h: '画面の工夫', items: st.pins.map((p) => p.text), to: 'cs-ux' });
+  const ops = t.sections!.find((x) => x.key === 'ops')!;
+  cards.push({
+    k: t.review ? '振り返り' : '反応',
+    h: st.quote ? `「${st.quote.text}」（${st.quote.who}）` : '振り返り',
+    items: t.review ? t.review.map(([a, b]) => `${a}：${b}`) : ops.body,
+    to: 'cs-ops',
+  });
+  return `<section class="hls" aria-labelledby="hls-h">
+    <h2 class="hls-h" id="hls-h">見どころ</h2>
+    <ol class="hl-cards">${cards.slice(0, 3).map((c, n) => `<li class="hl-card">
+      <p class="hl-k"><span>${n + 1}</span>${esc(c.k)}</p>
+      <h3 class="hl-h">${esc(c.h)}</h3>
+      <ul class="hl-items">${c.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+      <a class="hl-more" href="#${c.to}">くわしく<span aria-hidden="true"> →</span></a>
+    </li>`).join('')}</ol>
+  </section>`;
+}
+
 function casePage(st: Story, i: number): Page {
   const t = track(st.slug);
   const next = stories[(i + 1) % stories.length];
   const nt = track(next.slug);
   const main = t.links.find((l) => !l.label.startsWith('GitHub'));
   const others = t.links.filter((l) => l !== main);
-  const extraShots = t.shots!.filter((_, k) => k !== st.pinShot);
+  const extraShots = t.shots!.filter((_, k) => k !== st.pinShot && k !== 0);
+  const roles = t.sections!.map((s) => [s.key, s.role.split('・')[0], STEP_NAMES[s.key][1]] as const);
   return {
     path: workPath(st.slug), slug: st.slug,
     title: `${t.title} ― ${site.name}`,
     description: `${t.title}：${t.lead}`,
     main: `<article class="case c-${st.slug}">
   <header class="case-head">
-    <p class="crumb"><a href="/#work">← 代表作</a></p>
-    <p class="case-no">CASE ${st.no}</p>
-    <h1 class="case-h vtt-${st.slug}">${esc(t.title)}</h1>
-    <p class="case-lead">${esc(t.lead)}</p>
-    <div class="case-trigger">
-      <p class="voice-k">${esc(st.triggerLabel)}</p>
-      <p class="case-q">${esc(st.trigger)}</p>
-      <p class="case-c">${esc(st.context)}</p>
+    <div class="case-intro">
+      <p class="crumb"><a href="/#work">← 代表作</a></p>
+      <p class="case-no">CASE ${st.no}</p>
+      <h1 class="case-h vtt-${st.slug}">${esc(t.title)}</h1>
+      <p class="case-lead">${esc(t.lead)}</p>
+      <dl class="sum">
+        <div><dt>困りごと</dt><dd><b>${esc(st.trigger)}</b>${esc(st.context)}</dd></div>
+        <div><dt>やったこと</dt><dd>${esc(st.did)}</dd></div>
+        <div><dt>結果</dt><dd><b>${esc(st.result)}</b></dd></div>
+      </dl>
+      <p class="case-cta">${main ? ext(main.href, esc(main.label), 'btn') : ''}${others.map((l) => ext(l.href, esc(l.label), 'btn btn-ghost')).join('')}${main?.note ? `<span class="muted">${esc(main.note)}</span>` : ''}</p>
     </div>
-    <dl class="case-meta">
-      ${t.made ? `<div><dt>形になるまで</dt><dd>${esc(t.made)}<small>${esc(t.madeNote ?? '')}</small></dd></div>` : ''}
-      <div><dt>使われ方</dt><dd>${t.badges.map(esc).join('・')}</dd></div>
-      <div><dt>担当</dt><dd>${esc(st.role)}</dd></div>
-    </dl>
-    <p class="case-cta">${main ? ext(main.href, esc(main.label), 'btn') : ''}${main?.note ? `<span class="muted">${esc(main.note)}</span>` : ''}${others.map((l) => ext(l.href, esc(l.label), 'btn btn-ghost')).join('')}</p>
+    <div class="case-art vt-${st.slug}">${shotImg(t.shots![0], '', true)}</div>
   </header>
-  <div class="case-shot vt-${st.slug}">${pinnedShot(st, t)}</div>
-  <div class="case-body">
+  <nav class="roles" aria-label="担当した範囲（押すと、くわしい説明へ進みます）">
+    <p class="roles-k">1人で担当した範囲</p>
+    <ol>${roles.map(([k, r, name]) => `<li><a href="#cs-${k}"><b>${esc(r)}</b><span>${esc(name)}</span></a></li>`).join('')}</ol>
+    <p class="roles-note">${esc(st.role)}</p>
+  </nav>
+  ${highlights(st, t)}
+  <details class="detail" id="detail">
+    <summary><span class="detail-t">くわしく読む</span><span class="detail-d">企画・画面・仕組み・運用を、順番に説明しています。</span></summary>
+    <div class="case-shot">${pinnedShot(st, t)}</div>
+    <div class="case-body">
     ${t.sections!.map((s) => {
       const [no, name] = STEP_NAMES[s.key];
-      return `<section class="cs reveal" aria-labelledby="cs-${s.key}">
+      return `<section class="cs" aria-labelledby="cs-${s.key}">
         <p class="cs-no">${no}</p>
         <div><h2 class="cs-h" id="cs-${s.key}">${esc(name)}<span class="role">${esc(s.role)}</span></h2>
         ${s.body.map((p) => `<p>${esc(p)}</p>`).join('')}
@@ -303,9 +352,10 @@ function casePage(st: Story, i: number): Page {
         ${s.key === 'ops' && t.review ? `<h3 class="sub-h">振り返り</h3><dl class="flow flow-plain">${t.review.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}</div>
       </section>`;
     }).join('')}
-    ${extraShots.map((s) => `<figure class="extra reveal">${shotImg(s)}</figure>`).join('')}
-    <section class="cs reveal" aria-labelledby="cs-stack"><p class="cs-no">05</p><div><h2 class="cs-h" id="cs-stack">使った技術</h2><ul class="chips">${t.tech.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></section>
-  </div>
+    ${extraShots.map((s) => `<figure class="extra">${shotImg(s)}</figure>`).join('')}
+    <section class="cs" aria-labelledby="cs-stack"><p class="cs-no">05</p><div><h2 class="cs-h" id="cs-stack">使った技術</h2><ul class="chips">${t.tech.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></section>
+    </div>
+  </details>
   <nav class="case-next c-${next.slug}" aria-label="次の作品">
     <a class="case-next-a" href="${workPath(next.slug)}"><span class="muted">次の作品 CASE ${next.no}</span><b>${esc(nt.title)}<span aria-hidden="true"> →</span></b></a>
     <a class="case-next-c" href="/#contact"><span class="muted">話を聞いてみたい方は</span><b>連絡する<span aria-hidden="true"> →</span></b></a>

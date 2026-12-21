@@ -623,18 +623,6 @@ body {
 .tip time, .tip .k { color: #A1A1AA; }
 
 /* ---------- 連絡先：最後だけ、黒い板に光 ---------- */
-.sec-contact > .reveal {
-  position: relative; overflow: hidden; padding: 64px 56px; border-radius: 32px; background: #141418; color: #fff;
-  --sub: #A1A1AA; --line: rgba(255, 255, 255, .16); --sk: rgba(255, 255, 255, .14); --lbg: #141418;
-}
-.sec-contact > .reveal::before {
-  content: ''; position: absolute; right: -120px; top: -160px; width: 520px; height: 520px; pointer-events: none;
-  background: radial-gradient(closest-side, rgba(124, 108, 240, .45), rgba(249, 115, 98, .2) 60%, transparent);
-  filter: blur(20px);
-}
-.sec-contact .sec-no { color: #FF9C84; }
-.contact-mail a, .contact-sub a { color: #fff; }
-@media (max-width: 760px) { .sec-contact > .reveal { padding: 40px 24px; } }
 
 /* ---------- ケーススタディ ---------- */
 .case { padding-top: 16px; }
@@ -675,108 +663,174 @@ body {
 @keyframes vt-sink { to { transform: scale(.97); opacity: 0; filter: blur(4px); } }
 @keyframes vt-rise { from { transform: translateY(24px); opacity: 0; } }
 
-/* ===== 出来上がっていく =====
-   最初は設計図（方眼・点線の枠・要素名のラベル・灰色の仮の文字・×印の画像枠）。
-   スクロールすると、見出しが打たれ、文が入り、線が引かれ、部品が組み上がり、画面が現像される。
-   進み具合 --p（0〜1）と段階 .s1〜.s3 は src/lib/build.ts が決める。セレクタは build.ts と揃えること。
-   .building は index.html が付ける（演出オフでは付かないので、最初から完成した形で出る）。 */
-:root { --lbg: var(--bg); }
+/* ===== 章ごとの動き =====
+   全部を同じ動きにせず、章の中身に合わせて1つずつ変える。
+   ・最初の画面：スクロールすると、傾いた画面がまっすぐ起き上がる
+   ・数字：数え上がる（main.ts）
+   ・代表作：カードが奥から起き上がる
+   ・できること：4つの段階を、線がつないでいく
+   ・進め方：AIに任せることと自分がやることが、左右に分かれる
+   ・人となり：読んだところから、文字が濃くなる
+   ・ほかの作品：月ごとの棒が伸びる
+   ・連絡：黒い板が、画面いっぱいに広がる
+   どれも演出オフでは動かさず、最初から完成した形で出す。スクロールに合わせる動きは、対応したブラウザだけ。 */
+@keyframes card-up { from { opacity: 0; transform: perspective(1000px) rotateX(24deg) translateY(90px) scale(.95); } }
+@keyframes fade-up { from { opacity: 0; transform: translateY(40px); } }
+.js.fx:not(.motion-off) :is(.card, .hl-card, .tally):not(.on) { opacity: 0; }
+.js.fx:not(.motion-off) .card.on { animation: card-up 1.1s var(--ease) var(--d, 0ms) backwards; transform-origin: 50% 100%; }
+.js.fx:not(.motion-off) :is(.hl-card, .tally).on { animation: fade-up .8s var(--ease) var(--d, 0ms) backwards; }
 
-/* 0. 設計図の方眼。全体ができるほど薄くなる */
-.building:not(.motion-off) body::before {
-  content: ''; position: fixed; inset: 0 auto 0 50%; width: var(--wrap); transform: translateX(-50%); z-index: -1; pointer-events: none;
-  background:
-    linear-gradient(to right, rgba(201, 58, 23, .1) 1px, transparent 1px) 0 0 / calc(100% / 12) 100%,
-    linear-gradient(to left, rgba(201, 58, 23, .1) 1px, transparent 1px) 0 0 / 100% 100% no-repeat,
-    linear-gradient(to bottom, rgba(201, 58, 23, .06) 1px, transparent 1px) 0 0 / 100% 96px;
-  opacity: calc(1 - var(--P, 0) * .85);
-}
-.building.built:not(.motion-off) body::before { opacity: .15; transition: opacity 1.2s; }
-
-/* 1. 見出し：灰色の仮の文字が、1文字ずつ打たれていく */
-.building:not(.motion-off) :is(.sec-h, .card-t, .cs-h, .skill-a, .step-t, .fix-t, .split-h) { --p: 0; }
-.building:not(.motion-off) :is(.sec-h, .card-t, .cs-h, .skill-a, .step-t, .fix-t, .split-h):not([data-split]) { color: transparent; }
-.building:not(.motion-off) .ch {
-  --t: clamp(0, calc(var(--p) * var(--n) * 1.6 - var(--i)), 1);
-  color: color-mix(in srgb, currentColor calc(var(--t) * 100%), transparent);
-  background: color-mix(in srgb, var(--sk) calc((1 - var(--t)) * 100%), transparent);
+/* 最初の画面：傾いた画面が、スクロールでまっすぐになる */
+@supports (animation-timeline: scroll()) {
+  .js:not(.motion-off) .hero-art .hero-pc { animation: flatten linear both; animation-timeline: scroll(root); animation-range: 0 70vh; }
+  .js:not(.motion-off) .hero-art .hero-sp { animation: lift linear both; animation-timeline: scroll(root); animation-range: 0 70vh; }
+  .js:not(.motion-off) .hero-art:hover .hero-pc { transform: rotateY(-18deg) rotateX(8deg) rotateZ(1deg); }
+  @keyframes flatten { to { transform: rotateY(-3deg) rotateX(2deg) rotateZ(0deg) translateY(-6%); } }
+  @keyframes lift { to { translate: 0 -18%; } }
 }
 
-/* 2. 文：灰色の線（仮の文）から、本文に差し替わる */
-.building:not(.motion-off) :is(.hero-who, .hero-roles, .hero-sub, .hero-note, .sec-no, .sec-lead, .card-no, .card-lead, .card-more, .flow dd, .card-learn dd, .skill-what, .skill-proof dd, .step p, .cs p, .case-lead, .case-trigger p, .pin-list li, .pinned-h, .more-t, .more-d, .me-body p, .me-kv dd, .voice, .band-hint, .how-note, .split li, .contact-sub) {
-  --p: 0;
-  background-image: repeating-linear-gradient(to bottom, transparent 0 .3lh, var(--sk) .3lh .78lh, transparent .78lh 1lh);
-  background-repeat: no-repeat; background-position: right top; background-size: 100% 100%;
-  transition: background-size .8s var(--ease);
+/* できること：1 → 2 → 3 → 4 を線でつなぐ */
+.pipe { position: relative; width: var(--wrap); margin: 0 auto; }
+.pipe .skills { width: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.skill { position: relative; padding-top: 22px; }
+.skill-no {
+  position: relative; z-index: 1; width: 40px; height: 40px; margin-bottom: 16px; display: grid; place-items: center;
+  border-radius: 50%; background: var(--ink); color: #fff; font: 700 14px var(--mono);
 }
-.building:not(.motion-off) :is(.hero-who, .hero-roles, .hero-sub, .hero-note, .sec-no, .sec-lead, .card-no, .card-lead, .card-more, .flow dd, .card-learn dd, .skill-what, .skill-proof dd, .step p, .cs p, .case-lead, .case-trigger p, .pin-list li, .pinned-h, .more-t, .more-d, .me-body p, .me-kv dd, .voice, .band-hint, .how-note, .split li, .contact-sub):is(.s2, .s3) { background-size: 0% 100%; }
-.building:not(.motion-off) :is(.hero-who, .hero-roles, .hero-sub, .hero-note, .sec-no, .sec-lead, .card-no, .card-lead, .card-more, .flow dd, .card-learn dd, .skill-what, .skill-proof dd, .step p, .cs p, .case-lead, .case-trigger p, .pin-list li, .pinned-h, .more-t, .more-d, .me-body p, .me-kv dd, .voice, .band-hint, .how-note, .split li, .contact-sub):not(.s2, .s3) *,
-.building:not(.motion-off) :is(.hero-who, .hero-roles, .hero-sub, .hero-note, .sec-no, .sec-lead, .card-no, .card-lead, .card-more, .flow dd, .card-learn dd, .skill-what, .skill-proof dd, .step p, .cs p, .case-lead, .case-trigger p, .pin-list li, .pinned-h, .more-t, .more-d, .me-body p, .me-kv dd, .voice, .band-hint, .how-note, .split li, .contact-sub):not(.s2, .s3) { -webkit-text-fill-color: transparent; }
+.skill-a { font-size: 22px; }
+.skill-what { font-size: 14.5px; line-height: 1.75; }
+.skill-proof > div { grid-template-columns: 1fr; gap: 0; font-size: 13px; line-height: 1.7; padding: 9px 0; }
+.skill-proof dt { font-size: 11.5px; }
+.pipe-line { position: absolute; z-index: 2; left: 48px; right: 48px; top: 42px; height: 2px; background: rgba(24, 24, 27, .1); pointer-events: none; }
+.pipe-line i { position: absolute; inset: 0; background: var(--grad); transform-origin: 0 50%; }
+.js.fx:not(.motion-off) .skill:not(.on) { opacity: 0; transform: translateX(-40px); }
+.js.fx:not(.motion-off) .skill { transition: opacity .7s var(--ease) calc(var(--d, 0ms) * 2.4), transform .9s var(--ease) calc(var(--d, 0ms) * 2.4); }
+@supports (animation-timeline: view()) {
+  .js:not(.motion-off) .pipe-line i { animation: fill-x linear both; animation-timeline: view(); animation-range: entry 100% cover 70%; }
+  @keyframes fill-x { from { transform: scaleX(0); } }
+}
+@media (max-width: 1000px) { .pipe .skills { grid-template-columns: 1fr 1fr; } .pipe-line { display: none; } }
+@media (max-width: 640px) { .pipe .skills { grid-template-columns: 1fr; } }
 
-/* 3. 部品：点線の枠と、要素名のラベル（設計図の書き込み）。できあがると消える */
-.building:not(.motion-off) :is(.proof, .card, .skill, .step, .hero-cta, .chips, .fix, .me-kv, .more-row, .case-cta, .split-col, .band, .case-trigger, .contact-mail, .card-img, .hero-art, .pinned-img, .extra) { --p: 0; position: relative; }
-.building:not(.motion-off) :is(.proof, .card, .skill, .step, .hero-cta, .chips, .fix, .me-kv, .more-row, .case-cta, .split-col, .band, .case-trigger, .contact-mail)::before,
-.building:not(.motion-off) :is(.card-img, .hero-art, .pinned-img, .extra)::before {
-  content: ''; position: absolute; inset: -8px; z-index: 2; pointer-events: none;
-  border: 1px dashed var(--wire);
-  clip-path: inset(0 calc((1 - clamp(0, calc(var(--p) * 2.4), 1)) * 100%) calc((1 - clamp(0, calc(var(--p) * 2.4 - .5), 1)) * 100%) 0);
-  opacity: 0; transition: opacity .5s;
-}
-.building:not(.motion-off) :is(.card-img, .hero-art, .pinned-img, .extra)::before { inset: 0; }
-.building:not(.motion-off) :is(.proof, .card, .skill, .step, .hero-cta, .chips, .fix, .me-kv, .more-row, .case-cta, .split-col, .band, .case-trigger, .contact-mail, .card-img, .hero-art, .pinned-img, .extra)::after {
-  content: attr(data-bl); position: absolute; left: -8px; top: -8px; z-index: 3; transform: translateY(-100%); pointer-events: none;
-  padding: 0 6px; background: var(--lbg); color: var(--memo);
-  font: 500 10.5px/1.6 var(--mono); letter-spacing: .03em; white-space: nowrap;
-  opacity: 0; transition: opacity .4s;
-}
-.building:not(.motion-off) :is(.card-img, .hero-art, .pinned-img, .extra)::after { left: 0; top: 0; transform: none; }
-.building:not(.motion-off) .s1:is(.proof, .card, .skill, .step, .hero-cta, .chips, .fix, .me-kv, .more-row, .case-cta, .split-col, .band, .case-trigger, .contact-mail, .card-img, .hero-art, .pinned-img, .extra)::before,
-.building:not(.motion-off) .s1:is(.proof, .card, .skill, .step, .hero-cta, .chips, .fix, .me-kv, .more-row, .case-cta, .split-col, .band, .case-trigger, .contact-mail, .card-img, .hero-art, .pinned-img, .extra)::after { opacity: 1; }
-.building:not(.motion-off) .s3:is(.proof, .card, .skill, .step, .hero-cta, .chips, .fix, .me-kv, .more-row, .case-cta, .split-col, .band, .case-trigger, .contact-mail, .card-img, .hero-art, .pinned-img, .extra)::before,
-.building:not(.motion-off) .s3:is(.proof, .card, .skill, .step, .hero-cta, .chips, .fix, .me-kv, .more-row, .case-cta, .split-col, .band, .case-trigger, .contact-mail, .card-img, .hero-art, .pinned-img, .extra)::after { opacity: 0; transition-delay: .5s; }
+/* 進め方：左右に分かれる */
+.js.fx:not(.motion-off) .split-col { transition: opacity .8s var(--ease), transform 1s var(--ease); }
+.js.fx:not(.motion-off) .split-col:not(.on) { opacity: 0; transform: translateX(50%) scale(.96); }
+.js.fx:not(.motion-off) .split-col.is-me:not(.on) { transform: translateX(-50%) scale(.96); }
 
-/* 4. 組み上がる：ばらけて傾いた部品が、所定の位置にはまる */
-.building:not(.motion-off) :is(.skill, .step, .fix, .more-row, .split-col, .proof > li, .chips > li, .hero-cta) {
-  --q: clamp(0, calc(var(--p) * 1.5), 1);
-  transform: translate(calc((1 - var(--q)) * var(--ax, 0px)), calc((1 - var(--q)) * 56px)) rotate(calc((1 - var(--q)) * var(--ar, 0deg)));
+/* 人となり：読んだところから、文字が濃くなる（上から下へ） */
+@supports (animation-timeline: view()) {
+  .js:not(.motion-off) .read {
+    color: transparent; -webkit-background-clip: text; background-clip: text;
+    background-image: linear-gradient(var(--ink), var(--ink)), linear-gradient(rgba(24, 24, 27, .2), rgba(24, 24, 27, .2));
+    background-repeat: no-repeat; background-size: 100% 0%, 100% 100%;
+    animation: read-in linear both; animation-timeline: view(); animation-range: entry 70% cover 55%;
+  }
+  @keyframes read-in { to { background-size: 100% 100%, 100% 100%; } }
 }
-.building:not(.motion-off) :is(.skill, .step, .fix, .more-row, .split-col, .proof > li, .chips > li):nth-child(odd) { --ax: -34px; --ar: -3deg; }
-.building:not(.motion-off) :is(.skill, .step, .fix, .more-row, .split-col, .proof > li, .chips > li):nth-child(even) { --ax: 34px; --ar: 2.4deg; }
-.building:not(.motion-off) .chips > li:nth-child(3n) { --ax: 12px; --ar: -6deg; }
 
-/* 5. 線：赤いペン先が走って、線が引かれる */
-.building:not(.motion-off) :is(.flow > div, .skill-proof > div, .me-kv > div, .more-row) {
-  --p: 0;
-  border-top-color: transparent;
-  background-image: linear-gradient(to right, var(--lc, var(--ink)) calc(100% - var(--tip, 44px)), var(--memo) 0);
-  background-repeat: no-repeat; background-origin: border-box; background-position: 0 0;
-  background-size: calc(clamp(0, calc(var(--p) * 1.8), 1) * 100%) 1px;
-}
-.building:not(.motion-off) :is(.flow > div, .skill-proof > div, .me-kv > div, .more-row) { --lc: var(--line); }
-.building:not(.motion-off) .s3:is(.flow > div, .skill-proof > div, .me-kv > div, .more-row) { --tip: 0px; }
+/* ほかの作品：12か月の棒グラフと、4つの作品 */
+.more-grid { width: var(--wrap); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.tally { padding: 28px 30px 24px; background: var(--tile); border: 1px solid var(--tile-b); border-radius: var(--r); box-shadow: var(--shadow); }
+.tally-n { font-size: 15px; font-weight: 700; }
+.tally-n b { font-size: 64px; line-height: 1; letter-spacing: -.02em; margin-right: 4px; }
+.tally-d { margin-top: 10px; color: var(--sub); font-size: 13.5px; line-height: 1.75; }
+.bars { margin-top: 22px; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 6px; align-items: end; height: 170px; }
+.bar { height: 100%; display: grid; grid-template-rows: auto 1fr auto; justify-items: center; gap: 4px; }
+.bar-n { font: 700 11px var(--mono); color: var(--sub); }
+.bar-c { position: relative; width: 100%; max-width: 26px; height: 100%; }
+.bar-c i { position: absolute; left: 0; right: 0; bottom: 0; height: var(--h, 0%); min-height: 3px; border-radius: 6px 6px 3px 3px; background: linear-gradient(to top, #F97362, #8B7CF6); transform-origin: 50% 100%; }
+.bar-m { font-size: 11px; color: var(--sub); line-height: 1.2; text-align: center; }
+.bar-m small { display: block; font-size: 9.5px; color: #8A8A93; }
+.js.fx:not(.motion-off) .bar .bar-c i { transition: transform .9s var(--ease) var(--d, 0ms); }
+.js.fx:not(.motion-off) .bar:not(.on) .bar-c i { transform: scaleY(0); }
+.more-list { width: auto; margin: 0; grid-template-columns: 1fr; gap: 10px; }
+.more-row { padding: 18px 22px; border: 1px solid var(--tile-b); border-radius: 20px; background: var(--tile); box-shadow: var(--shadow); }
+.more-gh { margin-top: 18px; }
+@media (max-width: 900px) { .more-grid { grid-template-columns: 1fr; } }
+@media (max-width: 480px) { .bars { gap: 3px; height: 140px; } .bar-m { font-size: 9.5px; } .bar-n { font-size: 10px; } .tally { padding: 22px 18px 18px; } }
 
-/* 6. 画面：×印の画像枠から、上から現像されて色が付く */
-.building:not(.motion-off) :is(.card-img, .hero-art, .pinned-img, .extra) {
-  background-image:
-    linear-gradient(to top right, transparent calc(50% - 1px), rgba(201, 58, 23, .45) 50%, transparent calc(50% + 1px)),
-    linear-gradient(to bottom right, transparent calc(50% - 1px), rgba(201, 58, 23, .45) 50%, transparent calc(50% + 1px));
+/* 連絡：黒い板が、画面いっぱいに広がる */
+.contact-box {
+  position: relative; overflow: hidden; width: var(--wrap); margin: 0 auto; padding: 72px 56px; border-radius: 32px; background: #141418; color: #fff;
+  --sub: #A1A1AA; --line: rgba(255, 255, 255, .16);
 }
-.building:not(.motion-off) :is(.card-img, .hero-art, .pinned-img, .extra) img {
-  --d: clamp(0, calc((var(--p) - .3) / .6), 1);
-  clip-path: inset(0 0 calc((1 - var(--d)) * 100%) 0);
-  filter: grayscale(calc(1 - var(--d))) brightness(calc(1.6 - var(--d) * .6));
+.contact-box::before {
+  content: ''; position: absolute; right: -120px; top: -160px; width: 520px; height: 520px; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(124, 108, 240, .45), rgba(249, 115, 98, .2) 60%, transparent); filter: blur(20px);
 }
-.building:not(.motion-off) .s3:is(.card-img, .hero-art, .pinned-img, .extra) { background-image: none; }
-.building:not(.motion-off) .pinned-img .pin { transition: opacity .4s; }
-.building:not(.motion-off) .pinned-img:not(.s3) .pin { opacity: 0; }
+.contact-box > * { position: relative; }
+@media (max-width: 760px) { .contact-box { padding: 44px 24px; } }
+@supports (animation-timeline: view()) {
+  .js:not(.motion-off) .contact-box { animation: widen linear both; animation-timeline: view(); animation-range: entry 0% cover 45%; }
+  @keyframes widen { from { clip-path: inset(0 12% round 64px); transform: translateY(40px); } to { clip-path: inset(0 0 round 32px); transform: none; } }
+}
 
-/* 7. 仕上げ：赤ペンの下線と丸 */
-.mark { position: relative; font-style: normal; }
-.scribble { position: absolute; left: -1%; bottom: -.16em; width: 102%; height: .34em; overflow: visible; pointer-events: none; }
-.scribble-ring { position: absolute; left: -7%; top: -24%; width: 114%; height: 150%; overflow: visible; pointer-events: none; }
-.scribble path, .scribble-ring path { fill: none; stroke: var(--c-shift); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+/* ===== 作品ページ：要約 → 担当した範囲 → 見どころ3つ → くわしく読む ===== */
+.case-head { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+.case-head > * { grid-column: auto; }
+.case-intro { min-width: 0; }
+.sum { margin-top: 26px; display: grid; gap: 0; }
+.sum > div { display: grid; grid-template-columns: 6.4em 1fr; gap: 14px; padding: 12px 0; border-top: 1px solid rgba(24, 24, 27, .12); font-size: 14.5px; line-height: 1.75; }
+.sum dt { font-size: 12.5px; color: var(--sub); padding-top: 2px; }
+.sum dd b { display: block; }
+.sum > div:first-child dd { color: var(--sub); }
+.sum > div:first-child dd b { color: var(--ink); }
+.case-art { position: relative; perspective: 1200px; }
+.case-art img { width: 100%; border-radius: 14px; background: #fff; box-shadow: 0 40px 80px -24px rgba(60, 40, 120, .38); transform: rotateY(-12deg) rotateX(5deg); transform-origin: left center; transition: transform .9s var(--ease); }
+.case-art:hover img { transform: rotateY(-4deg) rotateX(2deg); }
+@media (max-width: 900px) { .case-head { grid-template-columns: 1fr; gap: 28px; } .case-art img { transform: rotateY(-6deg) rotateX(3deg); } }
+@media (max-width: 560px) { .sum > div { grid-template-columns: 1fr; gap: 2px; } }
+
+.roles { width: var(--wrap); margin: 40px auto 0; }
+.roles-k, .hls-h { font: 700 12px var(--mono); letter-spacing: .14em; color: var(--hl); margin-bottom: 12px; }
+.roles ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; counter-reset: r; }
+.roles li { position: relative; }
+.roles li + li::before { content: '→'; position: absolute; left: -10px; top: 50%; transform: translate(-50%, -50%); color: #8A8A93; font-size: 13px; }
+.roles a {
+  display: flex; flex-direction: column; gap: 2px; padding: 14px 18px; border-radius: 18px; text-decoration: none;
+  background: var(--tile); border: 1px solid var(--tile-b); box-shadow: var(--shadow); transition: transform .3s var(--ease);
+}
+.roles a:hover { transform: translateY(-3px); }
+.roles b { font-size: 17px; }
+.roles a span { font-size: 12.5px; color: var(--sub); }
+.roles-note { margin-top: 10px; font-size: 13px; color: var(--sub); }
+@media (max-width: 640px) { .roles ol { grid-template-columns: 1fr 1fr; } .roles li + li::before { display: none; } }
+
+.hls { width: var(--wrap); margin: 56px auto 0; }
+.hl-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.hl-card { display: flex; flex-direction: column; padding: 24px 26px 22px; border-radius: var(--r); background: var(--tile); border: 1px solid var(--tile-b); box-shadow: var(--shadow); }
+.hl-k { display: flex; align-items: center; gap: 8px; font-size: 12.5px; font-weight: 700; color: var(--sub); }
+.hl-k span { width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--ca); color: #fff; font: 700 12px var(--mono); }
+.hl-h { margin-top: 12px; font-size: 19px; line-height: 1.5; }
+.hl-items { margin-top: 12px; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.7; color: #3F3F46; }
+.hl-items li { position: relative; padding-left: 14px; }
+.hl-items li::before { content: ''; position: absolute; left: 0; top: .75em; width: 5px; height: 5px; border-radius: 50%; background: var(--ca); }
+.hl-more { margin-top: auto; padding-top: 16px; align-self: flex-start; font-size: 14px; font-weight: 700; text-decoration: none; }
+.hl-more:hover { text-decoration: underline; }
+@media (max-width: 900px) { .hl-cards { grid-template-columns: 1fr; } }
+
+.detail { width: var(--wrap); margin: 56px auto 0; }
+.detail > summary {
+  list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px;
+  padding: 22px 28px; border-radius: 22px; border: 1px dashed rgba(24, 24, 27, .22); background: rgba(255, 255, 255, .4);
+}
+.detail > summary::-webkit-details-marker { display: none; }
+.detail > summary::before { content: '＋'; font-weight: 700; margin-right: 4px; }
+.detail[open] > summary::before { content: '−'; }
+.detail > summary:hover { background: rgba(255, 255, 255, .75); }
+.detail-t { font-size: 17px; font-weight: 700; }
+.detail-d { font-size: 13.5px; color: var(--sub); }
+.detail .case-shot, .detail .case-body { width: 100%; }
+.detail .case-shot { margin-top: 48px; }
+.detail .case-body { margin-top: 64px; }
+.js:not(.motion-off) .detail[open] > :not(summary) { animation: fade-up .6s var(--ease) both; }
+
+/* 連絡先のメールアドレスを、ペンの丸で囲む */
 .ring { position: relative; display: inline-block; }
-.building:not(.motion-off) .contact-mail .scribble-ring path { stroke-dashoffset: calc(1 - clamp(0, calc((var(--p) - .45) / .5), 1)); }
-
-/* 8. 組み上がる途中の部品が、横にはみ出さないように */
-.building:not(.motion-off) main { overflow-x: clip; }
+.scribble-ring { position: absolute; left: -7%; top: -24%; width: 114%; height: 150%; overflow: visible; pointer-events: none; }
+.scribble-ring path { fill: none; stroke: var(--c-shift); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 0; }
+@supports (animation-timeline: view()) {
+  .js:not(.motion-off) .scribble-ring path { animation: ring-draw linear both; animation-timeline: view(); animation-range: entry 100% cover 50%; }
+  @keyframes ring-draw { from { stroke-dashoffset: 1; } }
+}
+[id^="cs-"] { scroll-margin-top: 40px; }

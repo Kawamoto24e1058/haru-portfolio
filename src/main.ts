@@ -1,9 +1,6 @@
 import './styles/main.css';
-import { Band } from './lib/band';
-import { RANGE_DAYS, buildDots } from './lib/dots';
 import { isMotionOff, onMotion, setMotionOff } from './lib/motion';
-import { initBuild } from './lib/build';
-import { initialQuality, onQuality } from './lib/perf';
+import { initialQuality } from './lib/perf';
 
 initialQuality();
 const page = document.body.dataset.page;
@@ -27,27 +24,66 @@ function initReveal() {
   els.forEach((e) => io.observe(e));
 }
 
-// ---------- ほかの作品：58本の点 ----------
-function initBand() {
-  const canvas = document.getElementById('band-canvas') as HTMLCanvasElement | null;
-  const tip = document.getElementById('tip');
-  if (!canvas || !tip) return;
-  // 見える少し前まで作らない（最初の画面の動きを邪魔しないため）
-  const io = new IntersectionObserver((en) => {
-    if (!en.some((e) => e.isIntersecting)) return;
-    io.disconnect();
-    startBand(canvas, tip);
-  }, { rootMargin: '400px 0px' });
-  io.observe(canvas);
+// ---------- 章ごとの動き：見えたら1度だけ（カードが起き上がる・棒が伸びる・左右に分かれる） ----------
+function initFx() {
+  const els = document.querySelectorAll<HTMLElement>('.card, .bar, .split-col, .skill, .hl-card, .tally');
+  if (!('IntersectionObserver' in window)) return;
+  root.classList.add('fx');
+  const io = new IntersectionObserver((list) => {
+    for (const en of list) if (en.isIntersecting) { en.target.classList.add('on'); io.unobserve(en.target); }
+  }, { rootMargin: '0px 0px -12% 0px' });
+  els.forEach((e, k) => {
+    // 同じ列の中で、少しずつ遅らせる
+    const sib = e.parentElement ? [...e.parentElement.children].indexOf(e) : k;
+    e.style.setProperty('--d', `${Math.min(sib, 11) * 70}ms`);
+    if (e.classList.contains('bar')) e.style.setProperty('--h', `${e.dataset.h}%`);
+    io.observe(e);
+  });
 }
-function startBand(canvas: HTMLCanvasElement, tip: HTMLElement) {
-  const band = new Band(canvas, tip, buildDots());
-  band.setTime(RANGE_DAYS);
-  band.setInteractive(true);
-  band.resize();
-  let rz = 0;
-  addEventListener('resize', () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => band.resize()); });
-  onQuality(() => band.resize());
+
+// ---------- 数字が数え上がる（約10人・3日間・58本） ----------
+function initCount() {
+  const els = document.querySelectorAll<HTMLElement>('.count');
+  if (isMotionOff() || !('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((list) => {
+    for (const en of list) {
+      if (!en.isIntersecting) continue;
+      io.unobserve(en.target);
+      const el = en.target as HTMLElement;
+      const full = el.textContent ?? '';
+      const m = full.match(/\d+/);
+      if (!m) continue;
+      const to = Number(m[0]);
+      const t0 = performance.now();
+      const step = (now: number) => {
+        const q = Math.min(1, (now - t0) / 900);
+        const v = Math.round(to * (1 - (1 - q) ** 3));
+        el.textContent = full.replace(m[0], String(v));
+        if (q < 1 && !isMotionOff()) requestAnimationFrame(step);
+        else el.textContent = full;
+      };
+      requestAnimationFrame(step);
+    }
+  }, { rootMargin: '0px 0px -10% 0px' });
+  els.forEach((e) => { e.setAttribute('aria-label', e.textContent ?? ''); io.observe(e); });
+}
+
+// ---------- 作品ページ：「くわしく読む」の中へのリンクを押したら、開いてから進む ----------
+function initDetail() {
+  const d = document.getElementById('detail') as HTMLDetailsElement | null;
+  if (!d) return;
+  const open = (hash: string) => {
+    const el = hash.length > 1 ? document.getElementById(decodeURIComponent(hash.slice(1))) : null;
+    if (!el || !d.contains(el)) return;
+    d.open = true;
+    requestAnimationFrame(() => el.scrollIntoView({ behavior: isMotionOff() ? 'auto' : 'smooth', block: 'start' }));
+  };
+  document.querySelectorAll<HTMLAnchorElement>('a[href^="#cs-"]').forEach((a) => a.addEventListener('click', (e) => {
+    e.preventDefault();
+    history.replaceState(null, '', a.hash);
+    open(a.hash);
+  }));
+  if (location.hash) open(location.hash);
 }
 
 // ---------- 上の帯：今読んでいる節を示す（どこまで読んだか分かるように） ----------
@@ -68,10 +104,11 @@ function initNav() {
 }
 
 if (page === 'home') initNav();
-initBand();
 initPins();
 initReveal();
-initBuild();
+initFx();
+initCount();
+initDetail();
 
 // ---------- 設計メモ（このサイト自体の設計意図を重ねて表示） ----------
 const notesBtn = document.getElementById('notes-btn')!;
