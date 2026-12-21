@@ -125,6 +125,7 @@ export const tracks: Track[] = [
       { label: '模擬店レジを開く', href: 'https://tech-mogiten-club.momotech.workers.dev', note: '誰でも使える形で公開中' },
     ],
     shots: [
+      { src: '/shots/mogiten-register.webp', alt: '模擬店レジの会計画面（デモ用の店舗）。左で番号札12を選び、中央で焼きそば2つ・フランクフルト・ラムネを押し、右に合計950円、お預かり1,000円、お釣り50円が大きく出ている', w: 1200, h: 750 },
       { src: '/shots/mogiten.webp', alt: '模擬店レジのトップ画面。札を渡す、会計する、番号で呼ぶ、の3段階の流れが図で示されている', w: 1200, h: 750 },
     ],
     sections: [
@@ -337,7 +338,7 @@ export const stories: Story[] = [
     result: '文化祭の3日間、2店舗・約10人が本番で使った。',
     learn: '現場に合わせて、必須だった操作を外した判断',
     quote: { text: 'ミスが明らかに減った', who: '過去の文化祭を知る人' },
-    pinShot: 0,
+    pinShot: 1,
     pins: [
       { x: 6.5, y: 37, text: '何ができるかを、最初の一文で言い切る（スマホとタブレットで、会計を）。' },
       { x: 7.5, y: 64, text: '入口を「代表者」と「部員」の2つに分け、役割ごとに別の画面へ進ませる。' },
