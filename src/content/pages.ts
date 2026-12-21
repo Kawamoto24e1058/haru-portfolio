@@ -4,7 +4,7 @@
  *   /work/<slug>/     作品のケーススタディ（シフトアプリ・模擬店会計・Hand Chess）
  */
 import { buildDots } from '../lib/dots';
-import { type Decision, type Fix, type Shot, type Story, type Track, process, profile, site, siteNotes, skills, stories, tracks } from './data';
+import { type Decision, type Fix, type Shot, type Story, type Track, process, profile, site, shiftSteps, siteNotes, skills, stories, tracks } from './data';
 
 export const esc = (s: string) =>
   s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -54,40 +54,36 @@ function pinnedShot(st: Story, t: Track) {
 const nextHint = (href: string, no: string, name: string) =>
   `<p class="next-hint reveal"><span>この章はここまで。</span><a href="${href}">次は <b>${no ? `${no} ` : ''}${esc(name)}</b><span aria-hidden="true"> ↓</span></a></p>`;
 
-/** できること：シフトアプリの画面が 企画 → 設計 → 実装 → 運用 と育っていく舞台（中身は右のカードと同じ事実） */
+/** できること：シフトアプリの画面が 企画 → 設計 → 実装 → 運用 と育っていく舞台。番号は右のカードの番号と対応する */
 function stage() {
   const t = track('shift');
   const s = t.shots![0];
   return `<figure class="stage">
-    <figcaption class="stage-cap">例：シフトアプリが形になるまで</figcaption>
     <div class="stage-box" aria-hidden="true">
       <div class="st-paper">
         <p class="st-big"><b>紙で約5日</b><span>希望の締め切りから、シフトが完成するまで</span></p>
-        <p class="st-to">→ 希望の提出から共有まで、1つのアプリに</p>
+        <p class="st-to">→ 1つのアプリにまとめると決めた</p>
         <small>紙で組んでいたころ（イメージ）</small>
       </div>
       <div class="st-screen">
         <img src="${s.src}" alt="" width="${s.w}" height="${s.h}" loading="lazy" decoding="async">
-        <span class="st-blk b1"><em>機能を3つのタブに分ける</em></span>
-        <span class="st-blk b2"><em>日付の下に状態を短く</em></span>
-        <span class="st-blk b3"><em>開いてすぐ自分のシフト</em></span>
-        <span class="st-blk b4"><em>一緒に働く人も同じ画面に</em></span>
+        ${[1, 2, 3, 4].map((n) => `<span class="st-blk b${n}"><em>${n}</em></span>`).join('')}
         <ul class="st-tech">${t.tech.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-        <span class="st-fix f1"><i>✓</i>希望が反映されない → 直した</span>
-        <span class="st-fix f2"><i>✓</i>ログインに約10秒 → 次から自動で</span>
-        <span class="st-fix f3"><i>✓</i>確定後に日付がずれる → 直した</span>
+        ${[1, 2, 3].map((n) => `<span class="st-fix f${n}">${n}</span>`).join('')}
         <span class="st-live">約10人が、約4か月使っている</span>
       </div>
     </div>
+    <figcaption class="stage-cap"><span class="sc0">企画：まず、今のやり方を知る</span><span class="sc1">設計：画面の骨組みを決める（番号は右と対応）</span><span class="sc2">実装：AIに書かせて、完成画面に</span><span class="sc3">運用：使われながら、問題を直す（番号は右と対応）</span></figcaption>
   </figure>`;
 }
 
 function can() {
+  const shift = track('shift');
   return `<section class="sec" id="can" aria-labelledby="can-h">
   <div class="sec-head reveal">
     <p class="sec-no">02</p>
     <h2 class="sec-h" id="can-h">できること</h2>
-    <p class="sec-lead">企画から運用まで、1人で回しています。4つの段階ごとに、どの作品で何をしたかを並べます。</p>
+    <p class="sec-lead">企画から運用まで、1人で回しています。シフトアプリを例に、画面が4つの段階で形になるまでを見せます。</p>
   </div>
   <div class="pipe" data-s="3">
     <div class="stage-col">
@@ -96,11 +92,18 @@ function can() {
       </nav>
       ${stage()}
     </div>
-    <ol class="skills">${skills.map((k, n) => `<li class="skill" id="skill-${n + 1}">
+    <ol class="skills">${skills.map((k, n) => {
+      const st = shiftSteps[n];
+      const other = k.proof.filter(([w]) => w !== 'シフトアプリ' && w !== '使った技術');
+      const pts = st.pts.length ? `<p class="skill-ex">シフトアプリでは</p><ol class="skill-pts${st.num ? ' is-num' : ''}">${st.pts.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : '';
+      const tech = n === 2 ? `<p class="skill-ex">使った技術（シフトアプリ）</p><ul class="skill-tech">${shift.tech.map((x) => `<li>${esc(x)}</li>`).join('')}</ul><p class="skill-also"><span>ほかの作品も含めると</span>${esc(k.proof[0][1])}</p>` : '';
+      const also = other.length ? `<dl class="skill-also">${other.map(([w, d]) => `<div><dt>${esc(w)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>` : '';
+      return `<li class="skill" id="skill-${n + 1}">
       <div class="skill-head"><p class="skill-no" aria-hidden="true">${n + 1}</p><h3 class="skill-a">${esc(k.area)}</h3><span class="role">${esc(k.role)}</span></div>
       <p class="skill-what">${esc(k.what)}</p>
-      <dl class="skill-proof">${k.proof.map(([w, d]) => `<div><dt>${esc(w)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>
-    </li>`).join('')}</ol>
+      ${pts}${tech}${also}
+    </li>`;
+    }).join('')}</ol>
   </div>
   ${nextHint('#how', '03', '進め方')}
   ${memo(siteNotes.can)}

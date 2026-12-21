@@ -702,9 +702,29 @@ html::before {
 .stage-tabs a[aria-current] { background: var(--ink); color: #fff; }
 .pn-no { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: rgba(24, 24, 27, .07); font: 700 12px var(--mono); }
 .stage-tabs a[aria-current] .pn-no { background: #fff; color: var(--ink); }
+.stage-tabs li { display: flex; align-items: center; gap: 6px; }
+.stage-tabs li + li::before { content: ""; width: 22px; height: 2px; border-radius: 2px; background: rgba(24, 24, 27, .12); }
+.stage-tabs li.is-done + li::before, .stage-tabs li.is-done + li.is-done::before { background: var(--hl); }
+.stage-tabs li.is-done .pn-no { background: var(--hl); color: #fff; }
+.skill-ex { margin-top: 16px; font-size: 12.5px; color: var(--sub); font-weight: 700; }
+.skill-pts { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; counter-reset: pt; }
+.skill-pts li { position: relative; padding-left: 16px; font-size: 14.5px; line-height: 1.7; }
+.skill-pts li::before { content: ""; position: absolute; left: 2px; top: .75em; width: 6px; height: 6px; border-radius: 50%; background: var(--ink); }
+.skill-pts.is-num li { padding-left: 36px; counter-increment: pt; }
+.skill-pts.is-num li::before { content: counter(pt); left: 0; top: .1em; width: 24px; height: 24px; display: grid; place-items: center; color: #fff; font: 700 12px var(--mono); }
+#skill-2 .skill-pts.is-num li::before { background: #6D6CF0; }
+#skill-4 .skill-pts.is-num li::before { background: #12A37C; }
+.skill-tech { margin: 8px 0 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.skill-tech li { padding: 3px 12px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 12.5px; font-weight: 700; }
+.skill-also { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12.5px; line-height: 1.7; color: var(--sub); }
+.skill-also > span { display: block; font-weight: 700; }
+.skill-also > div { display: grid; grid-template-columns: 7em 1fr; gap: 10px; padding: 3px 0; }
+.skill-also dt { font-weight: 700; }
 .stage { margin: 0; }
-.stage-cap { font-size: 12.5px; color: var(--sub); margin-bottom: 10px; }
-.stage-box { position: relative; aspect-ratio: 1200 / 750; }
+.stage-cap { margin-top: 14px; font-size: 15px; font-weight: 700; }
+.stage-cap span { display: none; }
+.pipe[data-s="0"] .sc0, .pipe[data-s="1"] .sc1, .pipe[data-s="2"] .sc2, .pipe[data-s="3"] .sc3 { display: inline; }
+.stage-box { position: relative; aspect-ratio: 1200 / 750; max-width: calc((100svh - 260px) * 1.6); }
 .st-paper, .st-screen { position: absolute; inset: 0; border-radius: 18px; transition: opacity .6s var(--ease), transform .8s var(--ease); }
 .st-paper {
   display: grid; align-content: center; justify-items: start; gap: 18px; padding: 8%;
@@ -718,19 +738,19 @@ html::before {
 .st-screen { overflow: hidden; background: #fff; box-shadow: 0 24px 60px rgba(24, 24, 27, .14); }
 .st-screen img { display: block; width: 100%; height: 100%; object-fit: cover; transition: filter .6s, opacity .6s; }
 .st-blk { position: absolute; border: 2px dashed #6D6CF0; border-radius: 10px; background: rgba(109, 108, 240, .06); transition: opacity .5s var(--ease), transform .6s var(--ease); }
-.st-blk em { position: absolute; left: 8px; top: -13px; padding: 2px 9px; border-radius: 6px; background: #6D6CF0; color: #fff; font: 700 11.5px/1.6 var(--font, inherit); font-style: normal; white-space: nowrap; }
+.st-blk em, .st-fix { position: absolute; width: 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; color: #fff; font: 700 14px var(--mono); font-style: normal; box-shadow: 0 6px 16px rgba(24, 24, 27, .25); }
+.st-blk em { left: -10px; top: -14px; background: #6D6CF0; }
 .b1 { left: 1.5%; top: 7%; width: 97%; height: 7%; }
 .b2 { left: 2%; top: 31%; width: 72%; height: 45%; }
 .b3 { left: 75.5%; top: 36%; width: 22%; height: 19%; }
 .b4 { left: 75.5%; top: 57%; width: 22%; height: 21%; }
-.b3 em, .b4 em { left: auto; right: 4px; }
+
 .st-tech { position: absolute; left: 4%; right: 4%; bottom: 7%; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .st-tech li { padding: 6px 14px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 8px 20px rgba(24, 24, 27, .2); transition: opacity .4s var(--ease), transform .5s var(--ease); }
-.st-fix { position: absolute; display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 10px 28px rgba(24, 24, 27, .18); transition: opacity .4s var(--ease), transform .6s var(--ease); }
-.st-fix i { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: #12A37C; color: #fff; font-style: normal; font-size: 12px; }
-.f1 { left: 38%; top: 14%; }
-.f2 { left: 4%; top: 22%; }
-.f3 { left: 22%; top: 52%; }
+.st-fix { background: #12A37C; outline: 6px solid rgba(18, 163, 124, .22); transition: opacity .4s var(--ease), transform .6s var(--ease); }
+.f1 { left: 48%; top: 6%; }
+.f2 { left: 44%; top: 50%; }
+.f3 { left: 12%; top: 15%; }
 .st-live { position: absolute; right: 3%; bottom: 6%; padding: 8px 16px; border-radius: 999px; background: var(--hl); color: #fff; font-size: 13.5px; font-weight: 700; transition: opacity .4s var(--ease), transform .6s var(--ease); }
 
 /* 段階ごとの見え方（既定 = 3） */
@@ -758,8 +778,6 @@ html::before {
 }
 .skill-a { font-size: 24px; }
 .skill-what { margin-top: 14px; font-size: 15.5px; line-height: 1.8; }
-.skill-proof > div { grid-template-columns: 7.5em 1fr; gap: 14px; font-size: 13.5px; line-height: 1.75; padding: 10px 0; }
-.skill-proof dt { font-size: 12px; padding-top: 2px; }
 .js.fx:not(.motion-off) .skill:not(.on) { opacity: 0; transform: translateY(28px); }
 .js.fx:not(.motion-off) .skill { transition: opacity .7s var(--ease), transform .9s var(--ease); }
 .js .pipe .skill:not(.is-cur) { opacity: .45; }
@@ -769,23 +787,25 @@ html::before {
   .pipe { grid-template-columns: 1fr; }
   .stage-col { top: 76px; z-index: 3; padding: 10px 0 12px; background: linear-gradient(var(--bg) 85%, transparent); }
   .stage-tabs ol { margin-bottom: 8px; }
-  .stage-tabs a { padding: 4px 10px 4px 4px; font-size: 12.5px; }
+  .stage-tabs ol { gap: 4px; }
+  .stage-tabs li { gap: 4px; }
+  .stage-tabs li + li::before { width: 8px; }
+  .stage-tabs a { padding: 4px 9px 4px 4px; gap: 5px; font-size: 12.5px; white-space: nowrap; }
   .pn-no { width: 22px; height: 22px; }
-  .stage-cap { display: none; }
   .stage-box { width: min(100%, 520px); }
   .st-big b { font-size: 38px; }
   .st-big span, .st-to { font-size: 12.5px; }
   .st-paper { gap: 8px; }
-  .st-blk em, .st-tech li, .st-fix, .st-live { font-size: 10px; }
+  .st-tech li, .st-live { font-size: 10px; }
   .st-tech li { padding: 3px 9px; }
-  .st-fix { padding: 4px 9px 4px 4px; gap: 5px; }
-  .st-fix i { width: 16px; height: 16px; font-size: 9px; }
+  .st-blk em, .st-fix { width: 22px; height: 22px; font-size: 11px; }
+  .stage-cap { font-size: 13px; margin-top: 8px; }
   .st-tech { gap: 4px; }
   .pipe .skills { gap: 14vh; padding-top: 2vh; }
 }
 @media (max-width: 640px) {
   .skill { padding: 22px 20px 16px; }
-  .skill-proof > div { grid-template-columns: 1fr; gap: 2px; }
+  .skill-also > div { grid-template-columns: 1fr; gap: 0; }
 }
 
 /* 進め方：左右に分かれる */

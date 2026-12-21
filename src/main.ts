@@ -119,7 +119,10 @@ function initSteps() {
     if (k === cur) return;
     cur = k;
     pipe.dataset.s = String(k);
-    links.forEach((a, n) => (n === k ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current')));
+    links.forEach((a, n) => {
+      if (n === k) a.setAttribute('aria-current', 'step'); else a.removeAttribute('aria-current');
+      a.parentElement!.classList.toggle('is-done', n < k);
+    });
     cards.forEach((c, n) => c.classList.toggle('is-cur', n === k));
   };
   const update = () => {
