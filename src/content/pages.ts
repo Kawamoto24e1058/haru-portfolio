@@ -54,6 +54,34 @@ function pinnedShot(st: Story, t: Track) {
 const nextHint = (href: string, no: string, name: string) =>
   `<p class="next-hint reveal"><span>この章はここまで。</span><a href="${href}">次は <b>${no ? `${no} ` : ''}${esc(name)}</b><span aria-hidden="true"> ↓</span></a></p>`;
 
+/** できること：シフトアプリの画面が 企画 → 設計 → 実装 → 運用 と育っていく舞台（中身は右のカードと同じ事実） */
+function stage() {
+  const t = track('shift');
+  const s = t.shots![0];
+  return `<figure class="stage">
+    <figcaption class="stage-cap">例：シフトアプリが形になるまで</figcaption>
+    <div class="stage-box" aria-hidden="true">
+      <div class="st-paper">
+        <p class="st-big"><b>紙で約5日</b><span>希望の締め切りから、シフトが完成するまで</span></p>
+        <p class="st-to">→ 希望の提出から共有まで、1つのアプリに</p>
+        <small>紙で組んでいたころ（イメージ）</small>
+      </div>
+      <div class="st-screen">
+        <img src="${s.src}" alt="" width="${s.w}" height="${s.h}" loading="lazy" decoding="async">
+        <span class="st-blk b1"><em>機能を3つのタブに分ける</em></span>
+        <span class="st-blk b2"><em>日付の下に状態を短く</em></span>
+        <span class="st-blk b3"><em>開いてすぐ自分のシフト</em></span>
+        <span class="st-blk b4"><em>一緒に働く人も同じ画面に</em></span>
+        <ul class="st-tech">${t.tech.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+        <span class="st-fix f1"><i>✓</i>希望が反映されない → 直した</span>
+        <span class="st-fix f2"><i>✓</i>ログインに約10秒 → 次から自動で</span>
+        <span class="st-fix f3"><i>✓</i>確定後に日付がずれる → 直した</span>
+        <span class="st-live">約10人が、約4か月使っている</span>
+      </div>
+    </div>
+  </figure>`;
+}
+
 function can() {
   return `<section class="sec" id="can" aria-labelledby="can-h">
   <div class="sec-head reveal">
@@ -61,14 +89,13 @@ function can() {
     <h2 class="sec-h" id="can-h">できること</h2>
     <p class="sec-lead">企画から運用まで、1人で回しています。4つの段階ごとに、どの作品で何をしたかを並べます。</p>
   </div>
-  <div class="pipe">
-    <nav class="pipe-nav" aria-label="できることの4段階">
-      <p class="pipe-say">企画から運用まで、<br>1人で。</p>
-      <div class="pipe-steps">
-        <div class="pipe-line" aria-hidden="true"><i></i></div>
-        <ol>${skills.map((k, n) => `<li><a href="#skill-${n + 1}"${n === 0 ? ' aria-current="step"' : ''}><span class="pn-no" aria-hidden="true">${n + 1}</span><span class="pn-a">${esc(k.area)}</span><span class="pn-r">${esc(k.role)}</span></a></li>`).join('')}</ol>
-      </div>
-    </nav>
+  <div class="pipe" data-s="3">
+    <div class="stage-col">
+      <nav class="stage-tabs" aria-label="できることの4段階">
+        <ol>${skills.map((k, n) => `<li><a href="#skill-${n + 1}"${n === 3 ? ' aria-current="step"' : ''}><span class="pn-no" aria-hidden="true">${n + 1}</span>${esc(k.area)}</a></li>`).join('')}</ol>
+      </nav>
+      ${stage()}
+    </div>
     <ol class="skills">${skills.map((k, n) => `<li class="skill" id="skill-${n + 1}">
       <div class="skill-head"><p class="skill-no" aria-hidden="true">${n + 1}</p><h3 class="skill-a">${esc(k.area)}</h3><span class="role">${esc(k.role)}</span></div>
       <p class="skill-what">${esc(k.what)}</p>

@@ -111,26 +111,24 @@ function initShowcase() {
 function initSteps() {
   const pipe = document.querySelector<HTMLElement>('.pipe');
   if (!pipe) return;
-  const list = pipe.querySelector<HTMLElement>('.skills')!;
-  const cards = [...list.querySelectorAll<HTMLElement>('.skill')];
-  const links = [...pipe.querySelectorAll<HTMLAnchorElement>('.pipe-steps a')];
-  const line = pipe.querySelector<HTMLElement>('.pipe-line i');
+  const cards = [...pipe.querySelectorAll<HTMLElement>('.skill')];
+  const links = [...pipe.querySelectorAll<HTMLAnchorElement>('.stage-tabs a')];
   let raf = 0;
-  let cur = 0;
+  let cur = -1;
+  const set = (k: number) => {
+    if (k === cur) return;
+    cur = k;
+    pipe.dataset.s = String(k);
+    links.forEach((a, n) => (n === k ? a.setAttribute('aria-current', 'step') : a.removeAttribute('aria-current')));
+    cards.forEach((c, n) => c.classList.toggle('is-cur', n === k));
+  };
   const update = () => {
     raf = 0;
-    const mark = innerHeight * 0.45;
+    // 画面の 6 割の高さを越えたカードを「今読んでいるカード」にする
+    const mark = innerHeight * 0.6;
     let k = 0;
     cards.forEach((c, n) => { if (c.getBoundingClientRect().top < mark) k = n; });
-    if (k !== cur) {
-      links[cur]?.removeAttribute('aria-current');
-      links[k]?.setAttribute('aria-current', 'step');
-      cur = k;
-    }
-    const r = list.getBoundingClientRect();
-    const last = cards[cards.length - 1].getBoundingClientRect();
-    const p = Math.min(1, Math.max(0, (mark - r.top) / Math.max(1, last.top - r.top)));
-    line?.style.setProperty('--p', p.toFixed(3));
+    set(k);
   };
   addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(update); }, { passive: true });
   addEventListener('resize', update);

@@ -688,42 +688,100 @@ html::before {
   @keyframes lift { to { translate: 0 -18%; } }
 }
 
-/* できること：左に4段階の目次（今読んでいる段階が光る）、右にカードを縦に並べる */
-.pipe { position: relative; width: var(--wrap); margin: 0 auto; display: grid; grid-template-columns: 280px minmax(0, 1fr); gap: 0 56px; align-items: start; }
-.pipe .skills { width: auto; grid-template-columns: 1fr; gap: 18px; }
-.pipe-nav { position: sticky; top: 130px; }
-.pipe-say { margin: 0 0 28px; font-size: 26px; font-weight: 700; line-height: 1.45; }
-.pipe-steps { position: relative; }
-.pipe-steps ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.pipe-steps a {
-  display: grid; grid-template-columns: 40px auto 1fr; align-items: center; gap: 0 14px; padding: 10px 0;
-  color: var(--sub); text-decoration: none; opacity: .55; transition: opacity .3s, color .3s;
+/* できること：左にシフトアプリの画面（企画 → 設計 → 実装 → 運用 と育つ）、右にカード
+   .pipe[data-s] は main.ts が「今読んでいるカード」に合わせて 0〜3 に変える。JS なしでは 3（完成形）のまま。 */
+.pipe { position: relative; width: var(--wrap); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 48px; align-items: start; }
+.pipe .skills { width: auto; grid-template-columns: 1fr; gap: 22vh; padding: 4vh 0 12vh; }
+.stage-col { position: sticky; top: 110px; }
+.stage-tabs ol { list-style: none; margin: 0 0 14px; padding: 0; display: flex; gap: 6px; }
+.stage-tabs a {
+  display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 6px; border-radius: 999px;
+  color: var(--sub); text-decoration: none; font-weight: 700; font-size: 14px; transition: background .3s, color .3s;
 }
-.pipe-steps a:hover, .pipe-steps a:focus-visible, .pipe-steps a[aria-current] { opacity: 1; color: var(--ink); }
-.pn-no {
-  position: relative; z-index: 1; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%;
-  background: #fff; border: 1.5px solid rgba(24, 24, 27, .18); font: 700 14px var(--mono); transition: background .3s, color .3s, border-color .3s;
+.stage-tabs a:hover, .stage-tabs a:focus-visible { color: var(--ink); }
+.stage-tabs a[aria-current] { background: var(--ink); color: #fff; }
+.pn-no { width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: rgba(24, 24, 27, .07); font: 700 12px var(--mono); }
+.stage-tabs a[aria-current] .pn-no { background: #fff; color: var(--ink); }
+.stage { margin: 0; }
+.stage-cap { font-size: 12.5px; color: var(--sub); margin-bottom: 10px; }
+.stage-box { position: relative; aspect-ratio: 1200 / 750; }
+.st-paper, .st-screen { position: absolute; inset: 0; border-radius: 18px; transition: opacity .6s var(--ease), transform .8s var(--ease); }
+.st-paper {
+  display: grid; align-content: center; justify-items: start; gap: 18px; padding: 8%;
+  background: #FFFDF6 repeating-linear-gradient(0deg, transparent 0 31px, rgba(24, 24, 27, .07) 31px 32px);
+  box-shadow: 0 20px 50px rgba(24, 24, 27, .1); transform: rotate(-1.5deg);
 }
-.pipe-steps a[aria-current] .pn-no { background: var(--ink); border-color: var(--ink); color: #fff; }
-.pn-a { font-size: 20px; font-weight: 700; }
-.pn-r { font-size: 12.5px; }
-.pipe-line { position: absolute; left: 19px; top: 30px; bottom: 30px; width: 2px; background: rgba(24, 24, 27, .1); pointer-events: none; }
-.pipe-line i { position: absolute; inset: 0; background: linear-gradient(180deg, #D9472B, #7C6CF0); transform-origin: 50% 0; transform: scaleY(var(--p, 0)); }
-.skill { position: relative; padding: 28px 32px 24px; scroll-margin-top: 130px; }
+.st-big b { display: block; font-size: clamp(40px, 5.4vw, 76px); line-height: 1.1; color: var(--hl); }
+.st-big span { display: block; margin-top: 8px; font-size: 15px; color: var(--sub); }
+.st-to { font-weight: 700; font-size: 17px; }
+.st-paper small { position: absolute; right: 18px; bottom: 12px; font-size: 11px; color: var(--sub); }
+.st-screen { overflow: hidden; background: #fff; box-shadow: 0 24px 60px rgba(24, 24, 27, .14); }
+.st-screen img { display: block; width: 100%; height: 100%; object-fit: cover; transition: filter .6s, opacity .6s; }
+.st-blk { position: absolute; border: 2px dashed #6D6CF0; border-radius: 10px; background: rgba(109, 108, 240, .06); transition: opacity .5s var(--ease), transform .6s var(--ease); }
+.st-blk em { position: absolute; left: 8px; top: -13px; padding: 2px 9px; border-radius: 6px; background: #6D6CF0; color: #fff; font: 700 11.5px/1.6 var(--font, inherit); font-style: normal; white-space: nowrap; }
+.b1 { left: 1.5%; top: 7%; width: 97%; height: 7%; }
+.b2 { left: 2%; top: 31%; width: 72%; height: 45%; }
+.b3 { left: 75.5%; top: 36%; width: 22%; height: 19%; }
+.b4 { left: 75.5%; top: 57%; width: 22%; height: 21%; }
+.b3 em, .b4 em { left: auto; right: 4px; }
+.st-tech { position: absolute; left: 4%; right: 4%; bottom: 7%; list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.st-tech li { padding: 6px 14px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 8px 20px rgba(24, 24, 27, .2); transition: opacity .4s var(--ease), transform .5s var(--ease); }
+.st-fix { position: absolute; display: flex; align-items: center; gap: 8px; padding: 8px 14px 8px 8px; border-radius: 999px; background: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; box-shadow: 0 10px 28px rgba(24, 24, 27, .18); transition: opacity .4s var(--ease), transform .6s var(--ease); }
+.st-fix i { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; background: #12A37C; color: #fff; font-style: normal; font-size: 12px; }
+.f1 { left: 38%; top: 14%; }
+.f2 { left: 4%; top: 22%; }
+.f3 { left: 22%; top: 52%; }
+.st-live { position: absolute; right: 3%; bottom: 6%; padding: 8px 16px; border-radius: 999px; background: var(--hl); color: #fff; font-size: 13.5px; font-weight: 700; transition: opacity .4s var(--ease), transform .6s var(--ease); }
+
+/* 段階ごとの見え方（既定 = 3） */
+.st-blk, .st-tech li, .st-fix, .st-live { opacity: 0; transform: translateY(10px) scale(.96); }
+.pipe[data-s="0"] .st-screen { opacity: 0; transform: translateY(30px) scale(.94); }
+.pipe:not([data-s="0"]) .st-paper { opacity: 0; transform: translate(-14%, 6%) rotate(-8deg) scale(.9); pointer-events: none; }
+.pipe[data-s="1"] .st-screen img { filter: grayscale(1); opacity: .22; }
+.pipe[data-s="1"] .st-blk { opacity: 1; transform: none; }
+.pipe[data-s="2"] .st-screen img { filter: saturate(.6) brightness(.8); }
+.pipe[data-s="2"] .st-tech li { opacity: 1; transform: none; }
+.pipe[data-s="3"] .st-fix, .pipe[data-s="3"] .st-live { opacity: 1; transform: none; }
+.st-blk:nth-child(3), .st-tech li:nth-child(2), .f2 { transition-delay: .1s; }
+.st-blk:nth-child(4), .st-tech li:nth-child(3), .f3 { transition-delay: .2s; }
+.st-blk:nth-child(5), .st-tech li:nth-child(4), .st-live { transition-delay: .3s; }
+.st-tech li:nth-child(5) { transition-delay: .4s; }
+.st-tech li:nth-child(6) { transition-delay: .5s; }
+.motion-off .stage *, .motion-off .stage-tabs a { transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .stage *, .stage-tabs a { transition: none !important; } }
+
+.skill { position: relative; padding: 28px 30px 22px; scroll-margin-top: 130px; transition: opacity .4s; }
 .skill-head { gap: 14px; }
 .skill-no {
   width: 36px; height: 36px; margin: 0; display: grid; place-items: center; flex: none;
   border-radius: 50%; background: var(--ink); color: #fff; font: 700 13px var(--mono);
 }
 .skill-a { font-size: 24px; }
-.skill-what { margin-top: 14px; font-size: 16px; line-height: 1.8; }
-.skill-proof > div { grid-template-columns: 9em 1fr; gap: 16px; font-size: 14px; line-height: 1.75; padding: 11px 0; }
-.skill-proof dt { font-size: 12.5px; padding-top: 2px; }
+.skill-what { margin-top: 14px; font-size: 15.5px; line-height: 1.8; }
+.skill-proof > div { grid-template-columns: 7.5em 1fr; gap: 14px; font-size: 13.5px; line-height: 1.75; padding: 10px 0; }
+.skill-proof dt { font-size: 12px; padding-top: 2px; }
 .js.fx:not(.motion-off) .skill:not(.on) { opacity: 0; transform: translateY(28px); }
 .js.fx:not(.motion-off) .skill { transition: opacity .7s var(--ease), transform .9s var(--ease); }
+.js .pipe .skill:not(.is-cur) { opacity: .45; }
+
+/* 狭い画面：舞台を上に貼り付け、カードがその下を流れる */
 @media (max-width: 900px) {
   .pipe { grid-template-columns: 1fr; }
-  .pipe-nav { display: none; }
+  .stage-col { top: 76px; z-index: 3; padding: 10px 0 12px; background: linear-gradient(var(--bg) 85%, transparent); }
+  .stage-tabs ol { margin-bottom: 8px; }
+  .stage-tabs a { padding: 4px 10px 4px 4px; font-size: 12.5px; }
+  .pn-no { width: 22px; height: 22px; }
+  .stage-cap { display: none; }
+  .stage-box { width: min(100%, 520px); }
+  .st-big b { font-size: 38px; }
+  .st-big span, .st-to { font-size: 12.5px; }
+  .st-paper { gap: 8px; }
+  .st-blk em, .st-tech li, .st-fix, .st-live { font-size: 10px; }
+  .st-tech li { padding: 3px 9px; }
+  .st-fix { padding: 4px 9px 4px 4px; gap: 5px; }
+  .st-fix i { width: 16px; height: 16px; font-size: 9px; }
+  .st-tech { gap: 4px; }
+  .pipe .skills { gap: 14vh; padding-top: 2vh; }
 }
 @media (max-width: 640px) {
   .skill { padding: 22px 20px 16px; }
