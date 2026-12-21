@@ -50,6 +50,10 @@ function pinnedShot(st: Story, t: Track) {
   </figure>`;
 }
 
+/** 章の終わりに置く「次はここ」。読む人が迷わず次へ進めるようにする */
+const nextHint = (href: string, no: string, name: string) =>
+  `<p class="next-hint reveal"><span>この章はここまで。</span><a href="${href}">次は <b>${no ? `${no} ` : ''}${esc(name)}</b><span aria-hidden="true"> ↓</span></a></p>`;
+
 function can() {
   return `<section class="sec" id="can" aria-labelledby="can-h">
   <div class="sec-head reveal">
@@ -62,29 +66,24 @@ function can() {
     <p class="skill-what">${esc(k.what)}</p>
     <dl class="skill-proof">${k.proof.map(([w, d]) => `<div><dt>${esc(w)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl>
   </li>`).join('')}</ol>
+  ${nextHint('#how', '03', '進め方')}
   ${memo(siteNotes.can)}
 </section>`;
 }
 
-/** 代表作のカード。3つとも「きっかけ → やったこと → 結果」の同じ欄で並べる（最初の1つだけ大きく） */
+/** 代表作のカード。結果は書き切らず「このケースで分かること」を見せて、続きを読みたくなるようにする */
 function caseCard(st: Story, i: number) {
   const t = track(st.slug);
   const s = t.shots![0];
   return `<li class="card c-${st.slug}${i === 0 ? ' is-lead' : ''} reveal" id="case-${st.slug}">
     <a class="card-a" href="${workPath(st.slug)}">
-      <div class="card-img vt-${st.slug}">${shotImg(s)}</div>
+      <div class="card-img vt-${st.slug}">${i === 0 ? '<span class="card-tag">★ おすすめ</span>' : ''}${shotImg(s)}</div>
       <div class="card-text">
-        <p class="card-no">CASE ${st.no}<span>${esc(t.badges.join('・'))}</span></p>
+        <p class="card-no">CASE ${st.no}<span>${esc(st.triggerLabel)}</span></p>
         <h3 class="card-t vtt-${st.slug}">${esc(t.title)}</h3>
         <p class="card-lead">${esc(t.lead)}</p>
-        <dl class="flow">
-          <div><dt>きっかけ</dt><dd><b>${esc(st.trigger)}</b><span>${esc(st.context)}</span></dd></div>
-          <div><dt>やったこと</dt><dd>${esc(st.did)}</dd></div>
-          <div><dt>結果</dt><dd>${esc(st.result)}</dd></div>
-        </dl>
-        <ul class="chips card-tech" aria-label="使った技術">${t.tech.slice(0, 5).map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
-        ${st.quote ? `<blockquote class="voice"><p>「${esc(st.quote.text)}」</p><cite>${esc(st.quote.who)}の言葉</cite></blockquote>` : ''}
-        <span class="card-more">ケーススタディを読む<span aria-hidden="true">→</span></span>
+        <dl class="card-learn"><dt>このケースで分かること</dt><dd>${esc(st.learn)}</dd></dl>
+        <span class="card-more">ケースを読む<span class="card-go" aria-hidden="true">→</span></span>
       </div>
     </a>
   </li>`;
@@ -106,7 +105,7 @@ function moreWorks() {
   }).join('');
   return `<section class="sec sec-more" id="more" aria-labelledby="more-h">
   <div class="sec-head reveal">
-    <p class="sec-no">05</p>
+    <p class="sec-no">MORE</p>
     <h2 class="sec-h" id="more-h">ほかにも、作り続けています。</h2>
     <p class="sec-lead">2025年12月から2026年11月までに作った、動く可能性のあるもの<b>58本</b>（公開${pub}本、非公開${dots.length - pub}本）。点1つが1本です。</p>
   </div>
@@ -134,6 +133,7 @@ function how() {
   </div>
   <div class="split reveal">${process.ai.map((g, i) => `<div class="split-col${i ? ' is-me' : ''}"><h3 class="split-h">${esc(g.who)}</h3><ul>${g.items.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`).join('')}</div>
   <p class="how-note reveal">${esc(process.tools)} ${esc(process.meta)}</p>
+  ${nextHint('#me', '04', '人となり')}
   ${memo(siteNotes.how)}
 </section>`;
 }
@@ -154,6 +154,7 @@ function me() {
       <div><dt>希望職種</dt><dd>フロントエンド寄りのプロダクトエンジニア（自社プロダクトのフルスタック）</dd></div>
     </dl>
   </div>
+  ${nextHint('#more', '', 'ほかの作品')}
   ${memo(siteNotes.me)}
 </section>`;
 }
@@ -161,7 +162,7 @@ function me() {
 function contact() {
   return `<section class="sec sec-contact" id="contact" aria-labelledby="contact-h">
   <div class="reveal">
-    <p class="sec-no">06</p>
+    <p class="sec-no">CONTACT</p>
     <h2 class="sec-h" id="contact-h">お話しできるのを、楽しみにしています。</h2>
     <p class="contact-mail">${site.email.startsWith('TODO:') ? text(site.email) : `<span class="ring"><a href="mailto:${esc(site.email)}">${esc(site.email)}</a><svg class="scribble-ring" viewBox="0 0 300 80" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path pathLength="1" d="M168 7 C 80 2, 8 16, 7 40 C 6 66, 92 76, 162 74 C 236 72, 295 60, 293 35 C 291 13, 214 3, 118 10"/></svg></span>`}</p>
     <p class="contact-sub">${ext(site.github, 'GitHub')}</p>
@@ -175,9 +176,10 @@ function work() {
   <div class="sec-head reveal">
     <p class="sec-no">01</p>
     <h2 class="sec-h" id="work-h">代表作</h2>
-    <p class="sec-lead">どれも、誰かの困りごとや思いつきから始まり、実際に使われるところまで持っていきました。</p>
+    <p class="sec-lead">カードを押すと、作った理由・判断・直したことまで読めます。</p>
   </div>
   <ol class="cards">${stories.map(caseCard).join('')}</ol>
+  ${nextHint('#can', '02', 'できること')}
   ${memo(siteNotes.work)}
 </section>`;
 }
@@ -186,41 +188,34 @@ function work() {
 // トップ（縦に読むページ）
 // =========================================================
 /**
- * 最初の画面で「誰が・何を・どれくらい実際に使われたか」まで分かるようにする。
- * 押せる大きなボタンは「代表作を見る」の1つだけにする。
+ * 最初の画面は「見出し・一言・ボタン1つ・代表作1つ」だけにする。
+ * 数字（実際に使われた事実）は、スクロールしてすぐの帯に置く。
  */
 function hero() {
   const dots = buildDots();
   const shift = track('shift');
   const proof: [string, string, string][] = [
-    ['#case-shift', '約10人・約4か月', 'アルバイト先で、シフトアプリを本番運用'],
-    ['#case-mogiten', '2店舗・3日間', '文化祭で、模擬店の会計アプリを本番運用'],
+    ['#case-shift', '約10人', 'シフトアプリを、約4か月本番で利用'],
+    ['#case-mogiten', '3日間', '文化祭で、2店舗が会計アプリを利用'],
     ['#more', `${dots.length}本`, '12か月（2025年12月〜2026年11月）に作ったもの'],
   ];
-  const verbs = [...process.steps.map((x) => x.title), '直す'];
-  const run = verbs.map((v, i) => `<span class="${i % 2 ? 'mq-o' : ''}">${esc(v)}</span><i>→</i>`).join('');
   return `<section class="hero" id="hero" aria-labelledby="hero-h">
-  <div class="hero-meta">
-    <p class="hero-who"><b>${esc(site.name)}</b><span>${esc(site.affiliation)}</span></p>
-    <p class="hero-roles">${esc(site.roles)}</p>
+  <div class="hero-text tile">
+    <h1 class="hero-h" id="hero-h"><span class="hl"><span class="hl-in">現場の困りごとを聞いて、</span></span><span class="hl"><span class="hl-in"><em class="mark">実際に使われる</em></span></span><span class="hl"><span class="hl-in">アプリにする。</span></span></h1>
+    <p class="hero-sub">${esc(site.affiliation.replace('（2028年卒業予定）', '・2028卒'))}／プロダクトエンジニア志望。<br>使う人の話を聞き、作って、運用まで回しています。</p>
+    <p class="hero-cta"><a class="btn" href="#work">代表作を読む<span aria-hidden="true"> →</span></a><a class="hero-link" href="#contact">連絡先</a></p>
   </div>
-  <h1 class="hero-h" id="hero-h"><span class="hl"><span class="hl-in">現場の困りごとを聞いて、</span></span><span class="hl"><span class="hl-in"><em class="mark">実際に使われる</em>アプリにする。</span></span></h1>
-  <div class="hero-grid">
-    <div class="hero-text">
-      <p class="hero-sub">${esc(site.sub)}</p>
-      <ul class="proof" aria-label="実際に使われた実績">${proof.map(([href, n, d]) => `<li><a href="${href}"><b>${esc(n)}</b><span>${esc(d)}</span></a></li>`).join('')}</ul>
-      <p class="hero-cta"><a class="btn" href="#work">代表作を見る（3つ）<span aria-hidden="true">↓</span></a></p>
-      <p class="hero-note">右上の「設計メモ」を押すと、このページのどこに行動経済学の考え方を使ったかが重なって表示されます。</p>
-    </div>
-    <a class="hero-art c-shift" href="#case-shift" aria-label="代表作 CASE 01 シフトアプリを見る">
-      ${shotImg(shift.shots![0], 'hero-pc', true)}
-      ${shotImg(shift.shots![1], 'hero-sp', true)}
-    </a>
-  </div>
+  <a class="hero-art tile c-shift" href="${workPath('shift')}">
+    <span class="hero-cap"><small>CASE 01・約10人が約4か月使用</small><b>シフトアプリ</b><span class="vh">のケースを読む</span></span>
+    <span class="hero-go" aria-hidden="true">→</span>
+    ${shotImg(shift.shots![0], 'hero-pc', true)}
+    ${shotImg(shift.shots![1], 'hero-sp', true)}
+  </a>
   ${memo(siteNotes.hero)}
   ${memo(siteNotes.nav)}
 </section>
-<div class="marquee" aria-hidden="true"><div class="mq-track">${run}${run}</div></div>`;
+<ul class="proof reveal" aria-label="実際に使われた実績">${proof.map(([href, n, d]) => `<li><a href="${href}"><b>${esc(n)}</b><span>${esc(d)}</span></a></li>`).join('')}</ul>
+`;
 }
 
 function home(): Page {
@@ -303,6 +298,7 @@ function casePage(st: Story, i: number): Page {
         ${s.body.map((p) => `<p>${esc(p)}</p>`).join('')}
         ${s.key === 'plan' && t.constraints ? `<h3 class="sub-h">守る必要があったこと</h3><dl class="flow flow-plain">${t.constraints.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}
         ${s.key === 'plan' && t.decisions ? `<h3 class="sub-h">決めたこと</h3>${decisionList(t.decisions)}` : ''}
+        ${s.key === 'ops' && st.quote ? `<blockquote class="voice"><p>「${esc(st.quote.text)}」</p><cite>${esc(st.quote.who)}の言葉</cite></blockquote>` : ''}
         ${s.key === 'ops' && t.fixes ? `<h3 class="sub-h">運用中に直したこと</h3>${fixList(t.fixes)}` : ''}
         ${s.key === 'ops' && t.review ? `<h3 class="sub-h">振り返り</h3><dl class="flow flow-plain">${t.review.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>` : ''}</div>
       </section>`;
@@ -311,7 +307,8 @@ function casePage(st: Story, i: number): Page {
     <section class="cs reveal" aria-labelledby="cs-stack"><p class="cs-no">05</p><div><h2 class="cs-h" id="cs-stack">使った技術</h2><ul class="chips">${t.tech.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div></section>
   </div>
   <nav class="case-next c-${next.slug}" aria-label="次の作品">
-    <a href="${workPath(next.slug)}"><span class="muted">次の作品 CASE ${next.no}</span><b>${esc(nt.title)}<span aria-hidden="true"> →</span></b></a>
+    <a class="case-next-a" href="${workPath(next.slug)}"><span class="muted">次の作品 CASE ${next.no}</span><b>${esc(nt.title)}<span aria-hidden="true"> →</span></b></a>
+    <a class="case-next-c" href="/#contact"><span class="muted">話を聞いてみたい方は</span><b>連絡する<span aria-hidden="true"> →</span></b></a>
   </nav>
 </article>`,
   };

@@ -10,7 +10,7 @@
 import { isMotionOff, onMotion } from './motion';
 
 const HEAD = '.sec-h, .card-t, .cs-h, .skill-a, .step-t, .fix-t, .split-h';
-const TEXT = '.hero-who, .hero-roles, .hero-sub, .hero-note, .sec-no, .sec-lead, .card-no, .card-lead, .card-more, .flow dd, .skill-what, .skill-proof dd, .step p, .cs p, .case-lead, .case-trigger p, .pin-list li, .pinned-h, .more-t, .more-d, .me-body p, .me-kv dd, .voice, .band-hint, .how-note, .split li, .contact-sub';
+const TEXT = '.hero-who, .hero-roles, .hero-sub, .hero-note, .sec-no, .sec-lead, .card-no, .card-lead, .card-more, .flow dd, .card-learn dd, .skill-what, .skill-proof dd, .step p, .cs p, .case-lead, .case-trigger p, .pin-list li, .pinned-h, .more-t, .more-d, .me-body p, .me-kv dd, .voice, .band-hint, .how-note, .split li, .contact-sub';
 const BOX = '.proof, .card, .skill, .step, .hero-cta, .chips, .fix, .me-kv, .more-row, .case-cta, .split-col, .band, .case-trigger, .contact-mail';
 const IMG = '.card-img, .hero-art, .pinned-img, .extra';
 const LINE = '.flow > div, .skill-proof > div, .me-kv > div';
@@ -52,10 +52,6 @@ function label(el: HTMLElement) {
   return `${el.tagName.toLowerCase()}${cls ? `.${cls}` : ''}${kids}`;
 }
 
-const SECTION_NAME: Record<string, string> = {
-  hero: '最初の画面', work: '代表作', can: 'できること', how: '進め方', me: '人となり', more: 'ほかの作品', contact: '連絡先',
-};
-
 export function initBuild() {
   const root = document.documentElement;
   if (!root.classList.contains('building')) return;
@@ -66,17 +62,6 @@ export function initBuild() {
 
   const items: Item[] = [...document.querySelectorAll<HTMLElement>([HEAD, TEXT, BOX, IMG, LINE].join(','))]
     .map((el) => ({ el, p: 0, shown: -1, intro: 0, stage: 0 }));
-
-  // 進み具合を表示する小さな札
-  const hud = document.createElement('div');
-  hud.className = 'build-hud';
-  hud.setAttribute('aria-hidden', 'true');
-  hud.innerHTML = '<span class="bh-k">BUILD</span><span class="bh-n">0%</span><span class="bh-bar"><i></i></span><span class="bh-s"></span>';
-  document.body.append(hud);
-  const hudN = hud.querySelector<HTMLElement>('.bh-n')!;
-  const hudBar = hud.querySelector<HTMLElement>('.bh-bar i')!;
-  const hudS = hud.querySelector<HTMLElement>('.bh-s')!;
-  const sections = [...document.querySelectorAll<HTMLElement>('main section[id], main .case')];
 
   const write = (it: Item) => {
     if (Math.abs(it.p - it.shown) < 0.002 && it.p < 1) return;
@@ -138,22 +123,13 @@ export function initBuild() {
     });
     const P = sum / items.length;
     root.style.setProperty('--P', P.toFixed(3));
-    const pct = Math.floor(P * 100);
-    hudN.textContent = `${pct}%`;
-    hudBar.style.setProperty('--w', P.toFixed(3));
-    const mid = vh * 0.5;
-    const cur = sections.find((s) => { const r = s.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; });
-    const name = cur ? (SECTION_NAME[cur.id] ?? cur.querySelector('h1')?.getAttribute('aria-label') ?? '') : '';
-    hudS.textContent = pending ? (name ? `${name}を組み立て中` : '組み立て中') : '完成';
     if (!pending) {
       root.classList.add('built');
       done = true;
-      setTimeout(() => hud.classList.add('is-done'), 1600);
       return;
     }
     // 自動で組み上げる途中か、見えている所に未完成があれば、次のフレームも回す
     if (items.some((it, i) => it.p < targets[i] || (it.intro && it.p < 1))) raf = requestAnimationFrame(frame);
-    else hudS.textContent = '↓ スクロールすると、続きが組み上がります';
   };
   const kick = () => { if (!raf && !done) { last = performance.now(); raf = requestAnimationFrame(frame); } };
   addEventListener('scroll', kick, { passive: true });
