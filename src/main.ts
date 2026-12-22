@@ -138,96 +138,91 @@ function initSteps() {
   update();
 }
 
-// ---------- 人となり：質問を選ぶと、入力欄に打たれ、答えが1文字ずつ返ってくる ----------
+// ---------- 人となり：スクロールした分だけ、質問と答えが1文字ずつ打たれる ----------
 function initQA() {
   const sec = document.getElementById('me');
-  const box = sec?.querySelector<HTMLElement>('.qa-box');
-  if (!sec || !box) return;
+  const wrap = sec?.querySelector<HTMLElement>('.qa-scroll');
+  if (!sec || !wrap) return;
   const items = [...sec.querySelectorAll<HTMLElement>('.qa')].map((li) => {
-    const q = li.querySelector('.qa-q')!.lastChild!.textContent || '';
     const ps = [...li.querySelectorAll<HTMLElement>('.qa-a p')];
-    return { q, lead: ps[0].innerHTML, leadText: ps[0].textContent || '', more: ps.slice(1).map((p) => p.innerHTML), moreText: ps.slice(1).map((p) => p.textContent).join(' ') };
+    return {
+      q: [...(li.querySelector('.qa-q')!.lastChild!.textContent || '')],
+      lead: ps[0].innerHTML,
+      leadText: [...(ps[0].textContent || '')],
+      more: ps.slice(1).map((p) => `<p>${p.innerHTML}</p>`).join(''),
+      all: li.textContent || '',
+    };
   });
-  box.hidden = false;
-  sec.classList.add('qa-on');
-  const input = box.querySelector<HTMLElement>('.qa-input')!;
-  const typed = box.querySelector<HTMLElement>('.qa-typed')!;
-  const send = box.querySelector<HTMLElement>('.qa-send')!;
-  const dots = box.querySelector<HTMLElement>('.qa-dots')!;
-  const ans = box.querySelector<HTMLElement>('.qa-ans')!;
-  const more = box.querySelector<HTMLElement>('.qa-more')!;
-  const live = box.querySelector<HTMLElement>('.qa-live')!;
-  const count = box.querySelector<HTMLElement>('.qa-count')!;
-  const chips = [...box.querySelectorAll<HTMLButtonElement>('.qa-chip')];
-  const asked = new Set<number>();
-  let run = 0;
-  const wait = (ms: number, id: number) => new Promise<boolean>((r) => setTimeout(() => r(id === run), ms));
-  const typeInto = async (el: HTMLElement, text: string, ms: number, id: number) => {
-    const chars = [...text];
-    for (let i = 1; i <= chars.length; i++) {
-      if (id !== run) return false;
-      el.textContent = chars.slice(0, i).join('');
-      // 句読点のあとは少し間を置く
-      const c = chars[i - 1];
-      if (!(await wait(/[、。？」]/.test(c) ? ms * 5 : ms, id))) return false;
-    }
-    return true;
-  };
-  const ask = async (i: number) => {
-    const id = ++run;
+  const $ = <T extends HTMLElement>(c: string) => wrap.querySelector<T>(c)!;
+  const stick = $('.qa-stick');
+  const input = $('.qa-input');
+  const typed = $('.qa-typed');
+  const send = $('.qa-send');
+  const dots = $('.qa-dots');
+  const ans = $('.qa-ans');
+  const more = $('.qa-more');
+  const live = $('.qa-live');
+  const hint = $('.qa-hint');
+  const steps = [...wrap.querySelectorAll<HTMLButtonElement>('.qa-step')];
+  const n = items.length;
+  let on = false;
+  let raf = 0;
+  // 今の表示（変わったときだけ DOM を触る）
+  let cur = -1, qLen = -1, aLen = -1, phase = '';
+
+  const range = () => Math.max(1, wrap.offsetHeight - stick.offsetHeight);
+  const render = () => {
+    raf = 0;
+    if (!on) return;
+    const top = wrap.getBoundingClientRect().top - parseFloat(getComputedStyle(stick).top);
+    const p = Math.min(0.9999, Math.max(0, -top / range()));
+    const i = Math.min(n - 1, Math.floor(p * n));
+    const f = p * n - i; // この質問の中での進み（0〜1）
     const it = items[i];
-    asked.add(i);
-    chips.forEach((c, n) => {
-      c.setAttribute('aria-pressed', String(n === i));
-      c.classList.toggle('is-asked', asked.has(n));
-      c.classList.remove('is-next');
-    });
-    count.textContent = `${asked.size} / ${items.length}`;
-    live.textContent = `${it.q} ${it.leadText} ${it.moreText}`;
-    ans.classList.remove('is-done', 'is-typing');
-    ans.textContent = '';
-    more.classList.remove('is-on');
-    more.innerHTML = '';
-    dots.classList.remove('is-on');
-    const fast = isMotionOff() || matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (fast) {
-      typed.textContent = it.q;
-      ans.innerHTML = it.lead;
-      ans.classList.add('is-done');
-      more.innerHTML = it.more.map((m) => `<p>${m}</p>`).join('');
-      more.classList.add('is-on');
-    } else {
-      typed.textContent = '';
-      input.classList.add('is-typing');
-      if (!(await typeInto(typed, it.q, 45, id))) return;
-      if (!(await wait(250, id))) return;
-      send.classList.add('is-hit');
-      if (!(await wait(160, id))) return;
-      send.classList.remove('is-hit');
-      input.classList.remove('is-typing');
-      dots.classList.add('is-on');
-      if (!(await wait(750, id))) return;
-      dots.classList.remove('is-on');
-      ans.classList.add('is-typing');
-      if (!(await typeInto(ans, it.leadText, 34, id))) return;
-      ans.classList.remove('is-typing');
-      ans.innerHTML = it.lead;
-      requestAnimationFrame(() => ans.classList.add('is-done'));
-      more.innerHTML = it.more.map((m) => `<p>${m}</p>`).join('');
-      if (!(await wait(150, id))) return;
-      more.classList.add('is-on');
+    if (i !== cur) {
+      cur = i; qLen = aLen = -1; phase = '';
+      steps.forEach((b, k) => b.classList.toggle('is-cur', k === i));
+      live.textContent = it.all;
     }
-    const next = items.findIndex((_, n) => !asked.has(n));
-    if (next >= 0) chips[next].classList.add('is-next');
+    steps.forEach((b, k) => b.style.setProperty('--f', k < i ? '1' : k > i ? '0' : Math.min(1, f / 0.8).toFixed(3)));
+    // 0〜0.22：質問を打つ / 0.22〜0.34：送信して考える / 0.34〜0.8：答えを打つ / 0.8〜：補足を出して止まる
+    const ql = Math.round(Math.min(1, f / 0.22) * it.q.length);
+    if (ql !== qLen) { qLen = ql; typed.textContent = it.q.slice(0, ql).join(''); }
+    const ph = f < 0.22 ? 'q' : f < 0.34 ? 'think' : f < 0.8 ? 'a' : 'done';
+    const al = ph === 'a' ? Math.round(((f - 0.34) / 0.46) * it.leadText.length) : ph === 'done' ? it.leadText.length : 0;
+    if (ph !== phase) {
+      phase = ph;
+      input.classList.toggle('is-typing', ph === 'q');
+      send.classList.toggle('is-hit', ph === 'think' && f < 0.28);
+      dots.classList.toggle('is-on', ph === 'think');
+      ans.classList.toggle('is-typing', ph === 'a');
+      if (ph === 'done') { ans.innerHTML = it.lead; aLen = al; requestAnimationFrame(() => ans.classList.add('is-done')); }
+      else ans.classList.remove('is-done');
+      more.innerHTML = it.more;
+      more.classList.toggle('is-on', ph === 'done');
+      hint.classList.toggle('is-off', i === n - 1 && ph === 'done');
+    }
+    if (ph === 'think' && f >= 0.28) send.classList.remove('is-hit');
+    if (ph !== 'done' && al !== aLen) { aLen = al; ans.textContent = it.leadText.slice(0, al).join(''); }
   };
-  chips.forEach((c) => c.addEventListener('click', () => ask(Number(c.dataset.i))));
-  // 画面に入ったら、最初の質問を自動で聞く
-  if ('IntersectionObserver' in window) {
-    const io = new IntersectionObserver((list) => {
-      if (list.some((e) => e.isIntersecting)) { io.disconnect(); if (!asked.size) ask(0); }
-    }, { rootMargin: '0px 0px -25% 0px' });
-    io.observe(box);
-  } else ask(0);
+  const want = () => !isMotionOff() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const sync = () => {
+    on = want();
+    wrap.hidden = !on;
+    sec.classList.toggle('qa-on', on);
+    cur = -1;
+    render();
+  };
+  // 番号を押すと、その質問を打ち終えた位置へ
+  steps.forEach((b, k) => b.addEventListener('click', () => {
+    const y = wrap.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(stick).top) + range() * ((k + 0.86) / n);
+    scrollTo({ top: y, behavior: 'smooth' });
+  }));
+  addEventListener('scroll', () => { if (on && !raf) raf = requestAnimationFrame(render); }, { passive: true });
+  addEventListener('resize', () => { if (on) render(); });
+  onMotion(sync);
+  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', sync);
+  sync();
 }
 
 // ---------- 最初に開いたときの登場演出が終わったら、印を外す ----------

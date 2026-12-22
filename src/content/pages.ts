@@ -201,24 +201,22 @@ function me() {
     <h2 class="sec-h" id="me-h">人となり</h2>
     <p class="sec-lead">${esc(profile.headline)}</p>
   </div>
-  <div class="qa-box" hidden>
+  <div class="qa-scroll" hidden><div class="qa-stick">
+    <ol class="qa-steps">${profile.qa.map((x, n) => `<li><button type="button" class="qa-step" data-i="${n}"><span class="qa-no">Q${n + 1}</span><span class="qa-step-t">${esc(x.q)}</span></button></li>`).join('')}</ol>
     <div class="qa-panel">
-      <div class="qa-input"><span class="qa-who">あなた</span><span class="qa-field"><span class="qa-typed" aria-hidden="true"></span><span class="qa-caret" aria-hidden="true"></span><span class="qa-ph">下の質問を選んでください</span></span><span class="qa-send" aria-hidden="true">送信 ↵</span></div>
+      <div class="qa-input"><span class="qa-who">あなた</span><span class="qa-field"><span class="qa-typed" aria-hidden="true"></span><span class="qa-caret" aria-hidden="true"></span></span><span class="qa-send" aria-hidden="true">送信 ↵</span></div>
       <div class="qa-reply">
         <span class="qa-who is-me">川本</span>
         <div class="qa-body">
           <span class="qa-dots" aria-hidden="true"><i></i><i></i><i></i></span>
           <p class="qa-ans" aria-hidden="true"></p>
-          <div class="qa-more"></div>
+          <div class="qa-more" aria-hidden="true"></div>
         </div>
       </div>
       <p class="vh qa-live" aria-live="polite"></p>
     </div>
-    <div class="qa-pick">
-      <p class="qa-pick-h">聞いてみる <span class="qa-count">0 / ${profile.qa.length}</span></p>
-      <div class="qa-chips">${profile.qa.map((x, n) => `<button type="button" class="qa-chip" data-i="${n}" aria-pressed="false"><span class="qa-no">Q${n + 1}</span>${esc(x.q)}</button>`).join('')}</div>
-    </div>
-  </div>
+    <p class="qa-hint" aria-hidden="true">スクロールすると、次の質問が打たれます ↓</p>
+  </div></div>
   <ol class="qa-list">${profile.qa.map((x, n) => `<li class="qa">
     <p class="qa-q"><span class="qa-no" aria-hidden="true">Q.${String(n + 1).padStart(2, '0')}</span>${esc(x.q)}</p>
     <div class="qa-a">${x.a.map((t, k) => `<p${k === 0 ? ' class="qa-lead"' : ''}>${hi(t)}</p>`).join('')}</div>
