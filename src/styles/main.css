@@ -960,7 +960,10 @@ html::before {
 .mv-opt { position: absolute; right: 14px; padding: 6px 14px; border-radius: 999px; font-size: 14px; font-weight: 700; }
 .mv-opt.is-go { top: calc(14% + 76% * 30 / 150 - 16px); background: var(--ink); color: #fff; }
 .mv-opt.is-stay { top: calc(14% + 76% * 120 / 150 - 16px); color: var(--sub); background: rgba(24, 24, 27, .06); text-decoration: line-through; }
-.js.fx:not(.motion-off) .qa2:not(.on) :is(.mv-opt, .mv-dot) { opacity: 0; }
+.mv-bias { position: absolute; left: 16px; bottom: 12px; padding: 3px 10px; border-radius: 6px; border: 1px dashed rgba(24, 24, 27, .3); font-size: 11.5px; font-weight: 700; color: var(--sub); }
+.mv-bias::before { content: "引っぱる力："; font-weight: 400; }
+.js.fx:not(.motion-off) .qa2:not(.on) :is(.mv-opt, .mv-dot, .mv-bias) { opacity: 0; }
+.js.fx:not(.motion-off) .qa2.on .mv-bias { animation: mg-pop .45s var(--ease) .7s both; }
 .js.fx:not(.motion-off) .qa2:not(.on) .r-go { stroke-dashoffset: 1; }
 .js.fx:not(.motion-off) .qa2:not(.on) .r-stay { opacity: 0; }
 .js.fx:not(.motion-off) .qa2.on .r-stay { animation: mg-fade .5s var(--ease) .2s both; }

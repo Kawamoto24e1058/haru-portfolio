@@ -218,6 +218,7 @@ function meVisual(n: number) {
     <span class="mv-dot"></span>
     <span class="mv-opt is-go">動く</span>
     <span class="mv-opt is-stay">現状維持</span>
+    <span class="mv-bias">現状維持バイアス</span>
   </div>`;
 }
 
