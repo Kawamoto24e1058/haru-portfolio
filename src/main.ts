@@ -26,7 +26,7 @@ function initReveal() {
 
 // ---------- 章ごとの動き：見えたら1度だけ（カードが起き上がる・棒が伸びる・左右に分かれる） ----------
 function initFx() {
-  const els = document.querySelectorAll<HTMLElement>('.card, .bar, .split-col, .skill, .hl-card, .tally, .qa2');
+  const els = document.querySelectorAll<HTMLElement>('.card, .bar, .split-col, .skill, .hl-card, .tally');
   if (!('IntersectionObserver' in window)) return;
   root.classList.add('fx');
   const io = new IntersectionObserver((list) => {
@@ -138,6 +138,25 @@ function initSteps() {
   update();
 }
 
+// ---------- 人となり：図が画面の中ほどに来たら、一度だけ動かす ----------
+function initMe() {
+  const els = document.querySelectorAll<HTMLElement>('.qa2, .pf');
+  if (!els.length || !('IntersectionObserver' in window)) return;
+  const io = new IntersectionObserver((list) => {
+    for (const en of list) {
+      if (!en.isIntersecting) continue;
+      const el = en.target as HTMLElement;
+      el.classList.add('on');
+      io.unobserve(el);
+      // はんこが押された瞬間に、枠を小さくゆらす
+      if (el.querySelector('.mv-stamp')) [750, 1400].forEach((t) => setTimeout(() => {
+        el.classList.remove('v-shake'); void el.offsetWidth; el.classList.add('v-shake');
+      }, t));
+    }
+  }, { rootMargin: '0px 0px -30% 0px' });
+  els.forEach((e) => io.observe(e));
+}
+
 // ---------- 最初に開いたときの登場演出が終わったら、印を外す ----------
 function initIntro() {
   if (!root.classList.contains('intro')) return;
@@ -211,6 +230,7 @@ initPins();
 initReveal();
 initShowcase();
 initSteps();
+initMe();
 initIntro();
 initFx();
 initCount();

@@ -201,8 +201,8 @@ function meVisual(n: number) {
   const reg = track('mogiten').shots![0];
   const img = (s: Shot, cls = '') => `<img class="${cls}" src="${s.src}" alt="" width="${s.w}" height="${s.h}" loading="lazy" decoding="async">`;
   if (n === 0) return `
-    <div class="mv-row"><p class="mv-say"><small>アルバイト先で聞いた声</small>「時間がかかって不便」</p><span class="mv-arrow"></span><figure class="mv-shot">${img(shift)}<figcaption>シフトアプリ</figcaption></figure></div>
-    <div class="mv-row"><p class="mv-say"><small>新しい技術を見て</small>「これならできるのでは」</p><span class="mv-arrow"></span><figure class="mv-shot">${img(chess)}<figcaption>Hand Chess</figcaption></figure></div>`;
+    <div class="mv-row"><p class="mv-say"><small>アルバイト先で聞いた声</small>「時間がかかって不便」</p><span class="mv-arrow"><i></i></span><figure class="mv-shot">${img(shift)}<figcaption>シフトアプリ</figcaption></figure></div>
+    <div class="mv-row"><p class="mv-say"><small>新しい技術を見て</small>「これならできるのでは」</p><span class="mv-arrow"><i></i></span><figure class="mv-shot">${img(chess)}<figcaption>Hand Chess</figcaption></figure></div>`;
   if (n === 1) return `
     <div class="mv-tabs">
       <div class="mv-many">${'<i></i>'.repeat(9)}</div>
@@ -210,17 +210,33 @@ function meVisual(n: number) {
     </div>
     <p class="mv-cap">1つの画面の選択肢を減らし、3つのタブに分けた（シフトアプリ）</p>`;
   if (n === 2) return `
-    <figure class="mv-reg">${img(reg)}</figure>
+    <figure class="mv-reg">${img(reg)}<span class="mv-ring"></span></figure>
     <p class="mv-quote">「ミスが明らかに減った」<small>― 過去の文化祭を知る人</small></p>`;
-  return `<p class="mv-from">周りから</p><div class="mv-stamps"><span class="mv-stamp">行動力が<br>ある</span><span class="mv-stamp">困ったときに<br>頼れる</span></div>`;
+  return `<p class="mv-from">周りから</p><div class="mv-stamps"><span class="mv-stamp"><span>行動力が<br>ある</span></span><span class="mv-stamp"><span>困ったときに<br>頼れる</span></span></div>`;
 }
 
 function me() {
+  const made = buildDots().length;
   return `<section class="sec" id="me" aria-labelledby="me-h">
   <div class="sec-head reveal">
     <p class="sec-no">04</p>
     <h2 class="sec-h" id="me-h">人となり</h2>
     <p class="sec-lead">${esc(profile.headline)}</p>
+  </div>
+  <div class="pf">
+    <div class="pf-main">
+      <p class="pf-label">PROFILE</p>
+      <p class="pf-name"><span>${esc(site.name)}</span></p>
+      <p class="pf-aff">桃山学院大学 経済学部<span>2028年卒業予定</span></p>
+      <p class="pf-role"><small>志望</small><b>フロントエンド寄りのプロダクトエンジニア</b><span>自社プロダクトのフルスタック</span></p>
+      <p class="pf-sub">${esc(site.sub)}</p>
+    </div>
+    <dl class="pf-facts">
+      <div><dt>12か月で作ったもの</dt><dd><b class="count">${made}</b>本<small>2025年12月〜2026年11月。ほぼ毎月</small></dd></div>
+      <div><dt>本番で使われたもの</dt><dd><b class="count">2</b>つ<small>シフトアプリ（約10人・約4か月）、模擬店会計（文化祭の3日間）</small></dd></div>
+      <div><dt>好きなこと</dt><dd><ul class="likes">${profile.likes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></dd></div>
+      <div><dt>連絡先</dt><dd class="pf-links"><a href="mailto:${esc(site.email)}">${esc(site.email)}</a>${ext(site.github, 'GitHub')}</dd></div>
+    </dl>
   </div>
   <ol class="qa2-list">${profile.qa.map((x, n) => `<li class="qa2">
     <div class="qa2-text">
@@ -230,11 +246,6 @@ function me() {
     </div>
     <div class="qa2-vis v${n + 1}" aria-hidden="true">${meVisual(n)}</div>
   </li>`).join('')}</ol>
-  <dl class="me-kv">
-    <div><dt>所属</dt><dd>${esc(site.affiliation)}</dd></div>
-    <div><dt>希望職種</dt><dd>フロントエンド寄りのプロダクトエンジニア（自社プロダクトのフルスタック）</dd></div>
-    <div><dt>好きなこと</dt><dd><ul class="likes">${profile.likes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></dd></div>
-  </dl>
   ${nextHint('#more', '', 'ほかの作品')}
   ${memo(siteNotes.me)}
 </section>`;
