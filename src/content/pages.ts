@@ -191,6 +191,9 @@ function how() {
 </section>`;
 }
 
+/** ** で囲んだところに、線を引く印を付ける */
+const hi = (t: string) => esc(t).replace(/\*\*(.+?)\*\*/g, '<mark class="hi">$1</mark>');
+
 function me() {
   return `<section class="sec" id="me" aria-labelledby="me-h">
   <div class="sec-head reveal">
@@ -198,15 +201,15 @@ function me() {
     <h2 class="sec-h" id="me-h">人となり</h2>
     <p class="sec-lead">${esc(profile.headline)}</p>
   </div>
-  <div class="me-grid reveal">
-    <div class="me-body">${profile.body.slice(0, 2).map((p) => `<p class="read">${esc(p)}</p>`).join('')}</div>
-    <dl class="me-kv">
-      <div><dt>所属</dt><dd>${esc(site.affiliation)}</dd></div>
-      <div><dt>周りから</dt><dd>${profile.said.map((x) => `「${esc(x)}」`).join(' ')}と言われます</dd></div>
-      <div><dt>好きなこと</dt><dd>${profile.likes.map(esc).join('、')}</dd></div>
-      <div><dt>希望職種</dt><dd>フロントエンド寄りのプロダクトエンジニア（自社プロダクトのフルスタック）</dd></div>
-    </dl>
-  </div>
+  <ol class="qa-list">${profile.qa.map((x, n) => `<li class="qa">
+    <p class="qa-q"><span class="qa-no" aria-hidden="true">Q.${String(n + 1).padStart(2, '0')}</span>${esc(x.q)}</p>
+    <div class="qa-a"><span class="qa-dots" aria-hidden="true"><i></i><i></i><i></i></span>${x.a.map((t, k) => `<p${k === 0 ? ' class="qa-lead"' : ''}>${hi(t)}</p>`).join('')}</div>
+  </li>`).join('')}</ol>
+  <dl class="me-kv">
+    <div><dt>所属</dt><dd>${esc(site.affiliation)}</dd></div>
+    <div><dt>希望職種</dt><dd>フロントエンド寄りのプロダクトエンジニア（自社プロダクトのフルスタック）</dd></div>
+    <div><dt>好きなこと</dt><dd><ul class="likes">${profile.likes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></dd></div>
+  </dl>
   ${nextHint('#more', '', 'ほかの作品')}
   ${memo(siteNotes.me)}
 </section>`;

@@ -785,7 +785,7 @@ html::before {
 /* 狭い画面：舞台を上に貼り付け、カードがその下を流れる */
 @media (max-width: 900px) {
   .pipe { grid-template-columns: 1fr; }
-  .stage-col { top: 76px; z-index: 3; padding: 10px 0 12px; background: linear-gradient(var(--bg) 85%, transparent); }
+  .stage-col { top: 76px; z-index: 3; padding: 10px 0 12px; background: linear-gradient(var(--bg) calc(100% - 8px), transparent); }
   .stage-tabs ol { margin-bottom: 8px; }
   .stage-tabs ol { gap: 4px; }
   .stage-tabs li { gap: 4px; }
@@ -801,7 +801,7 @@ html::before {
   .st-blk em, .st-fix { width: 22px; height: 22px; font-size: 11px; }
   .stage-cap { font-size: 13px; margin-top: 8px; }
   .st-tech { gap: 4px; }
-  .pipe .skills { gap: 14vh; padding-top: 2vh; }
+  .pipe .skills { gap: 14vh; padding: 2vh 0 34vh; }
 }
 @media (max-width: 640px) {
   .skill { padding: 22px 20px 16px; }
@@ -813,16 +813,45 @@ html::before {
 .js.fx:not(.motion-off) .split-col:not(.on) { opacity: 0; transform: translateX(50%) scale(.96); }
 .js.fx:not(.motion-off) .split-col.is-me:not(.on) { transform: translateX(-50%) scale(.96); }
 
-/* 人となり：読んだところから、文字が濃くなる（上から下へ） */
-@supports (animation-timeline: view()) {
-  .js:not(.motion-off) .read {
-    color: transparent; -webkit-background-clip: text; background-clip: text;
-    background-image: linear-gradient(var(--ink), var(--ink)), linear-gradient(rgba(24, 24, 27, .2), rgba(24, 24, 27, .2));
-    background-repeat: no-repeat; background-size: 100% 0%, 100% 100%;
-    animation: read-in linear both; animation-timeline: view(); animation-range: entry 70% cover 55%;
-  }
-  @keyframes read-in { to { background-size: 100% 100%, 100% 100%; } }
+/* 人となり：質問 → 「…」と考える → 答え、の順に出る */
+.qa-list { width: var(--wrap); margin: 0 auto; padding: 0; list-style: none; }
+.qa { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 20px 64px; padding: 56px 0; border-top: 1px solid rgba(24, 24, 27, .1); }
+.qa:last-child { border-bottom: 1px solid rgba(24, 24, 27, .1); }
+.qa-q { margin: 0; font-size: clamp(24px, 2.6vw, 36px); font-weight: 700; line-height: 1.4; }
+.qa-no { display: block; margin-bottom: 14px; font: 700 13px var(--mono); letter-spacing: .1em; color: var(--hl); }
+.qa-a { position: relative; padding-top: 30px; }
+.qa-a p { margin: 0; font-size: 15.5px; line-height: 1.95; color: var(--sub); }
+.qa-a p + p { margin-top: 12px; }
+.qa-a .qa-lead { font-size: clamp(18px, 1.7vw, 22px); line-height: 1.7; font-weight: 700; color: var(--ink); }
+.hi { -webkit-box-decoration-break: clone; box-decoration-break: clone; background: linear-gradient(90deg, rgba(217, 71, 43, .22), rgba(124, 108, 240, .22)) no-repeat 0 88% / 100% .42em; color: inherit; padding: 0 .08em; }
+.qa-dots { position: absolute; left: 0; top: 34px; display: none; gap: 6px; padding: 12px 16px; border-radius: 999px; background: #fff; box-shadow: 0 8px 24px rgba(24, 24, 27, .1); }
+.qa-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--sub); }
+.likes { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.likes li { padding: 2px 12px; border-radius: 999px; background: rgba(255, 255, 255, .7); border: 1px solid var(--tile-b); font-size: 13.5px; }
+#me .me-kv { width: var(--wrap); margin: 40px auto 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 32px; }
+#me .me-kv > div { grid-template-columns: 1fr; align-content: start; gap: 8px; border-top: 0; padding: 0; font-size: 14px; }
+@media (max-width: 900px) {
+  .qa { grid-template-columns: 1fr; gap: 6px; padding: 40px 0; }
+  .qa-a { padding-top: 8px; }
+  .qa-dots { top: 12px; }
+  #me .me-kv { grid-template-columns: 1fr; gap: 18px; }
 }
+
+/* 動き：質問が下から → 「…」が3回はずむ → 答えが出て、線が左から引かれる */
+.js.fx:not(.motion-off) .qa-q { transition: opacity .6s var(--ease), transform .8s var(--ease); }
+.js.fx:not(.motion-off) .qa:not(.on) .qa-q { opacity: 0; transform: translateY(24px); }
+.js.fx:not(.motion-off) .qa .qa-dots { display: flex; opacity: 0; }
+.js.fx:not(.motion-off) .qa.on .qa-dots { animation: qa-think 1.1s var(--ease) .35s both; }
+.js.fx:not(.motion-off) .qa.on .qa-dots i { animation: qa-bounce .5s ease-in-out .35s 2 both; }
+.js.fx:not(.motion-off) .qa.on .qa-dots i:nth-child(2) { animation-delay: .47s; }
+.js.fx:not(.motion-off) .qa.on .qa-dots i:nth-child(3) { animation-delay: .59s; }
+.js.fx:not(.motion-off) .qa-a p { transition: opacity .6s var(--ease) 1.3s, transform .8s var(--ease) 1.3s, filter .6s var(--ease) 1.3s; }
+.js.fx:not(.motion-off) .qa-a p + p { transition-delay: 1.5s; }
+.js.fx:not(.motion-off) .qa:not(.on) .qa-a p { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+.js.fx:not(.motion-off) .qa .hi { background-size: 0% .42em; transition: background-size .9s var(--ease) 1.9s; }
+.js.fx:not(.motion-off) .qa.on .hi { background-size: 100% .42em; }
+@keyframes qa-think { 0% { opacity: 0; transform: translateY(6px) scale(.9); } 15%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; transform: scale(.9); } }
+@keyframes qa-bounce { 50% { transform: translateY(-5px); opacity: .5; } }
 
 /* ほかの作品：12か月の棒グラフと、4つの作品 */
 .more-grid { width: var(--wrap); margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }

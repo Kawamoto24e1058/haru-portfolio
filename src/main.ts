@@ -26,7 +26,7 @@ function initReveal() {
 
 // ---------- 章ごとの動き：見えたら1度だけ（カードが起き上がる・棒が伸びる・左右に分かれる） ----------
 function initFx() {
-  const els = document.querySelectorAll<HTMLElement>('.card, .bar, .split-col, .skill, .hl-card, .tally');
+  const els = document.querySelectorAll<HTMLElement>('.card, .bar, .split-col, .skill, .hl-card, .tally, .qa');
   if (!('IntersectionObserver' in window)) return;
   root.classList.add('fx');
   const io = new IntersectionObserver((list) => {
