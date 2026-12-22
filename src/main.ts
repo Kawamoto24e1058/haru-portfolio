@@ -26,7 +26,7 @@ function initReveal() {
 
 // ---------- 章ごとの動き：見えたら1度だけ（カードが起き上がる・棒が伸びる・左右に分かれる） ----------
 function initFx() {
-  const els = document.querySelectorAll<HTMLElement>('.card, .bar, .split-col, .skill, .hl-card, .tally, .qa');
+  const els = document.querySelectorAll<HTMLElement>('.card, .bar, .split-col, .skill, .hl-card, .tally');
   if (!('IntersectionObserver' in window)) return;
   root.classList.add('fx');
   const io = new IntersectionObserver((list) => {
@@ -138,6 +138,98 @@ function initSteps() {
   update();
 }
 
+// ---------- 人となり：質問を選ぶと、入力欄に打たれ、答えが1文字ずつ返ってくる ----------
+function initQA() {
+  const sec = document.getElementById('me');
+  const box = sec?.querySelector<HTMLElement>('.qa-box');
+  if (!sec || !box) return;
+  const items = [...sec.querySelectorAll<HTMLElement>('.qa')].map((li) => {
+    const q = li.querySelector('.qa-q')!.lastChild!.textContent || '';
+    const ps = [...li.querySelectorAll<HTMLElement>('.qa-a p')];
+    return { q, lead: ps[0].innerHTML, leadText: ps[0].textContent || '', more: ps.slice(1).map((p) => p.innerHTML), moreText: ps.slice(1).map((p) => p.textContent).join(' ') };
+  });
+  box.hidden = false;
+  sec.classList.add('qa-on');
+  const input = box.querySelector<HTMLElement>('.qa-input')!;
+  const typed = box.querySelector<HTMLElement>('.qa-typed')!;
+  const send = box.querySelector<HTMLElement>('.qa-send')!;
+  const dots = box.querySelector<HTMLElement>('.qa-dots')!;
+  const ans = box.querySelector<HTMLElement>('.qa-ans')!;
+  const more = box.querySelector<HTMLElement>('.qa-more')!;
+  const live = box.querySelector<HTMLElement>('.qa-live')!;
+  const count = box.querySelector<HTMLElement>('.qa-count')!;
+  const chips = [...box.querySelectorAll<HTMLButtonElement>('.qa-chip')];
+  const asked = new Set<number>();
+  let run = 0;
+  const wait = (ms: number, id: number) => new Promise<boolean>((r) => setTimeout(() => r(id === run), ms));
+  const typeInto = async (el: HTMLElement, text: string, ms: number, id: number) => {
+    const chars = [...text];
+    for (let i = 1; i <= chars.length; i++) {
+      if (id !== run) return false;
+      el.textContent = chars.slice(0, i).join('');
+      // 句読点のあとは少し間を置く
+      const c = chars[i - 1];
+      if (!(await wait(/[、。？」]/.test(c) ? ms * 5 : ms, id))) return false;
+    }
+    return true;
+  };
+  const ask = async (i: number) => {
+    const id = ++run;
+    const it = items[i];
+    asked.add(i);
+    chips.forEach((c, n) => {
+      c.setAttribute('aria-pressed', String(n === i));
+      c.classList.toggle('is-asked', asked.has(n));
+      c.classList.remove('is-next');
+    });
+    count.textContent = `${asked.size} / ${items.length}`;
+    live.textContent = `${it.q} ${it.leadText} ${it.moreText}`;
+    ans.classList.remove('is-done', 'is-typing');
+    ans.textContent = '';
+    more.classList.remove('is-on');
+    more.innerHTML = '';
+    dots.classList.remove('is-on');
+    const fast = isMotionOff() || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (fast) {
+      typed.textContent = it.q;
+      ans.innerHTML = it.lead;
+      ans.classList.add('is-done');
+      more.innerHTML = it.more.map((m) => `<p>${m}</p>`).join('');
+      more.classList.add('is-on');
+    } else {
+      typed.textContent = '';
+      input.classList.add('is-typing');
+      if (!(await typeInto(typed, it.q, 45, id))) return;
+      if (!(await wait(250, id))) return;
+      send.classList.add('is-hit');
+      if (!(await wait(160, id))) return;
+      send.classList.remove('is-hit');
+      input.classList.remove('is-typing');
+      dots.classList.add('is-on');
+      if (!(await wait(750, id))) return;
+      dots.classList.remove('is-on');
+      ans.classList.add('is-typing');
+      if (!(await typeInto(ans, it.leadText, 34, id))) return;
+      ans.classList.remove('is-typing');
+      ans.innerHTML = it.lead;
+      requestAnimationFrame(() => ans.classList.add('is-done'));
+      more.innerHTML = it.more.map((m) => `<p>${m}</p>`).join('');
+      if (!(await wait(150, id))) return;
+      more.classList.add('is-on');
+    }
+    const next = items.findIndex((_, n) => !asked.has(n));
+    if (next >= 0) chips[next].classList.add('is-next');
+  };
+  chips.forEach((c) => c.addEventListener('click', () => ask(Number(c.dataset.i))));
+  // 画面に入ったら、最初の質問を自動で聞く
+  if ('IntersectionObserver' in window) {
+    const io = new IntersectionObserver((list) => {
+      if (list.some((e) => e.isIntersecting)) { io.disconnect(); if (!asked.size) ask(0); }
+    }, { rootMargin: '0px 0px -25% 0px' });
+    io.observe(box);
+  } else ask(0);
+}
+
 // ---------- 最初に開いたときの登場演出が終わったら、印を外す ----------
 function initIntro() {
   if (!root.classList.contains('intro')) return;
@@ -211,6 +303,7 @@ initPins();
 initReveal();
 initShowcase();
 initSteps();
+initQA();
 initIntro();
 initFx();
 initCount();
