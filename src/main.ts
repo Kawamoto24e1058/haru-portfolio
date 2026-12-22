@@ -26,7 +26,7 @@ function initReveal() {
 
 // ---------- 章ごとの動き：見えたら1度だけ（カードが起き上がる・棒が伸びる・左右に分かれる） ----------
 function initFx() {
-  const els = document.querySelectorAll<HTMLElement>('.card, .bar, .split-col, .skill, .hl-card, .tally');
+  const els = document.querySelectorAll<HTMLElement>('.card, .bar, .split-col, .skill, .hl-card, .tally, .qa2');
   if (!('IntersectionObserver' in window)) return;
   root.classList.add('fx');
   const io = new IntersectionObserver((list) => {
@@ -138,93 +138,6 @@ function initSteps() {
   update();
 }
 
-// ---------- 人となり：スクロールした分だけ、質問と答えが1文字ずつ打たれる ----------
-function initQA() {
-  const sec = document.getElementById('me');
-  const wrap = sec?.querySelector<HTMLElement>('.qa-scroll');
-  if (!sec || !wrap) return;
-  const items = [...sec.querySelectorAll<HTMLElement>('.qa')].map((li) => {
-    const ps = [...li.querySelectorAll<HTMLElement>('.qa-a p')];
-    return {
-      q: [...(li.querySelector('.qa-q')!.lastChild!.textContent || '')],
-      lead: ps[0].innerHTML,
-      leadText: [...(ps[0].textContent || '')],
-      more: ps.slice(1).map((p) => `<p>${p.innerHTML}</p>`).join(''),
-      all: li.textContent || '',
-    };
-  });
-  const $ = <T extends HTMLElement>(c: string) => wrap.querySelector<T>(c)!;
-  const stick = $('.qa-stick');
-  const input = $('.qa-input');
-  const typed = $('.qa-typed');
-  const send = $('.qa-send');
-  const dots = $('.qa-dots');
-  const ans = $('.qa-ans');
-  const more = $('.qa-more');
-  const live = $('.qa-live');
-  const hint = $('.qa-hint');
-  const steps = [...wrap.querySelectorAll<HTMLButtonElement>('.qa-step')];
-  const n = items.length;
-  let on = false;
-  let raf = 0;
-  // 今の表示（変わったときだけ DOM を触る）
-  let cur = -1, qLen = -1, aLen = -1, phase = '';
-
-  const range = () => Math.max(1, wrap.offsetHeight - stick.offsetHeight);
-  const render = () => {
-    raf = 0;
-    if (!on) return;
-    const top = wrap.getBoundingClientRect().top - parseFloat(getComputedStyle(stick).top);
-    const p = Math.min(0.9999, Math.max(0, -top / range()));
-    const i = Math.min(n - 1, Math.floor(p * n));
-    const f = p * n - i; // この質問の中での進み（0〜1）
-    const it = items[i];
-    if (i !== cur) {
-      cur = i; qLen = aLen = -1; phase = '';
-      steps.forEach((b, k) => b.classList.toggle('is-cur', k === i));
-      live.textContent = it.all;
-    }
-    steps.forEach((b, k) => b.style.setProperty('--f', k < i ? '1' : k > i ? '0' : Math.min(1, f / 0.8).toFixed(3)));
-    // 0〜0.22：質問を打つ / 0.22〜0.34：送信して考える / 0.34〜0.8：答えを打つ / 0.8〜：補足を出して止まる
-    const ql = Math.round(Math.min(1, f / 0.22) * it.q.length);
-    if (ql !== qLen) { qLen = ql; typed.textContent = it.q.slice(0, ql).join(''); }
-    const ph = f < 0.22 ? 'q' : f < 0.34 ? 'think' : f < 0.8 ? 'a' : 'done';
-    const al = ph === 'a' ? Math.round(((f - 0.34) / 0.46) * it.leadText.length) : ph === 'done' ? it.leadText.length : 0;
-    if (ph !== phase) {
-      phase = ph;
-      input.classList.toggle('is-typing', ph === 'q');
-      send.classList.toggle('is-hit', ph === 'think' && f < 0.28);
-      dots.classList.toggle('is-on', ph === 'think');
-      ans.classList.toggle('is-typing', ph === 'a');
-      if (ph === 'done') { ans.innerHTML = it.lead; aLen = al; requestAnimationFrame(() => ans.classList.add('is-done')); }
-      else ans.classList.remove('is-done');
-      more.innerHTML = it.more;
-      more.classList.toggle('is-on', ph === 'done');
-      hint.classList.toggle('is-off', i === n - 1 && ph === 'done');
-    }
-    if (ph === 'think' && f >= 0.28) send.classList.remove('is-hit');
-    if (ph !== 'done' && al !== aLen) { aLen = al; ans.textContent = it.leadText.slice(0, al).join(''); }
-  };
-  const want = () => !isMotionOff() && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const sync = () => {
-    on = want();
-    wrap.hidden = !on;
-    sec.classList.toggle('qa-on', on);
-    cur = -1;
-    render();
-  };
-  // 番号を押すと、その質問を打ち終えた位置へ
-  steps.forEach((b, k) => b.addEventListener('click', () => {
-    const y = wrap.getBoundingClientRect().top + scrollY - parseFloat(getComputedStyle(stick).top) + range() * ((k + 0.86) / n);
-    scrollTo({ top: y, behavior: 'smooth' });
-  }));
-  addEventListener('scroll', () => { if (on && !raf) raf = requestAnimationFrame(render); }, { passive: true });
-  addEventListener('resize', () => { if (on) render(); });
-  onMotion(sync);
-  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', sync);
-  sync();
-}
-
 // ---------- 最初に開いたときの登場演出が終わったら、印を外す ----------
 function initIntro() {
   if (!root.classList.contains('intro')) return;
@@ -298,7 +211,6 @@ initPins();
 initReveal();
 initShowcase();
 initSteps();
-initQA();
 initIntro();
 initFx();
 initCount();

@@ -194,6 +194,27 @@ function how() {
 /** ** で囲んだところに、線を引く印を付ける */
 const hi = (t: string) => esc(t).replace(/\*\*(.+?)\*\*/g, '<mark class="hi">$1</mark>');
 
+/** 人となり：答えの横に置く「証拠」の小さな図。どれも作品や回答の事実だけで作る */
+function meVisual(n: number) {
+  const shift = track('shift').shots![0];
+  const chess = track('hand-chess').shots![0];
+  const reg = track('mogiten').shots![0];
+  const img = (s: Shot, cls = '') => `<img class="${cls}" src="${s.src}" alt="" width="${s.w}" height="${s.h}" loading="lazy" decoding="async">`;
+  if (n === 0) return `
+    <div class="mv-row"><p class="mv-say"><small>アルバイト先で聞いた声</small>「時間がかかって不便」</p><span class="mv-arrow"></span><figure class="mv-shot">${img(shift)}<figcaption>シフトアプリ</figcaption></figure></div>
+    <div class="mv-row"><p class="mv-say"><small>新しい技術を見て</small>「これならできるのでは」</p><span class="mv-arrow"></span><figure class="mv-shot">${img(chess)}<figcaption>Hand Chess</figcaption></figure></div>`;
+  if (n === 1) return `
+    <div class="mv-tabs">
+      <div class="mv-many">${'<i></i>'.repeat(9)}</div>
+      <div class="mv-three"><b>シフト表</b><b>希望提出</b><b>管理者</b></div>
+    </div>
+    <p class="mv-cap">1つの画面の選択肢を減らし、3つのタブに分けた（シフトアプリ）</p>`;
+  if (n === 2) return `
+    <figure class="mv-reg">${img(reg)}</figure>
+    <p class="mv-quote">「ミスが明らかに減った」<small>― 過去の文化祭を知る人</small></p>`;
+  return `<p class="mv-from">周りから</p><div class="mv-stamps"><span class="mv-stamp">行動力が<br>ある</span><span class="mv-stamp">困ったときに<br>頼れる</span></div>`;
+}
+
 function me() {
   return `<section class="sec" id="me" aria-labelledby="me-h">
   <div class="sec-head reveal">
@@ -201,25 +222,13 @@ function me() {
     <h2 class="sec-h" id="me-h">人となり</h2>
     <p class="sec-lead">${esc(profile.headline)}</p>
   </div>
-  <div class="qa-scroll" hidden><div class="qa-stick">
-    <ol class="qa-steps">${profile.qa.map((x, n) => `<li><button type="button" class="qa-step" data-i="${n}"><span class="qa-no">Q${n + 1}</span><span class="qa-step-t">${esc(x.q)}</span></button></li>`).join('')}</ol>
-    <div class="qa-panel">
-      <div class="qa-input"><span class="qa-who">あなた</span><span class="qa-field"><span class="qa-typed" aria-hidden="true"></span><span class="qa-caret" aria-hidden="true"></span></span><span class="qa-send" aria-hidden="true">送信 ↵</span></div>
-      <div class="qa-reply">
-        <span class="qa-who is-me">川本</span>
-        <div class="qa-body">
-          <span class="qa-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-          <p class="qa-ans" aria-hidden="true"></p>
-          <div class="qa-more" aria-hidden="true"></div>
-        </div>
-      </div>
-      <p class="vh qa-live" aria-live="polite"></p>
+  <ol class="qa2-list">${profile.qa.map((x, n) => `<li class="qa2">
+    <div class="qa2-text">
+      <p class="qa2-q"><span class="qa-no">Q.${String(n + 1).padStart(2, '0')}</span>${esc(x.q)}</p>
+      <p class="qa2-a">${hi(x.a[0])}</p>
+      ${x.a.slice(1).map((t) => `<p class="qa2-sub">${hi(t)}</p>`).join('')}
     </div>
-    <p class="qa-hint" aria-hidden="true">スクロールすると、次の質問が打たれます ↓</p>
-  </div></div>
-  <ol class="qa-list">${profile.qa.map((x, n) => `<li class="qa">
-    <p class="qa-q"><span class="qa-no" aria-hidden="true">Q.${String(n + 1).padStart(2, '0')}</span>${esc(x.q)}</p>
-    <div class="qa-a">${x.a.map((t, k) => `<p${k === 0 ? ' class="qa-lead"' : ''}>${hi(t)}</p>`).join('')}</div>
+    <div class="qa2-vis v${n + 1}" aria-hidden="true">${meVisual(n)}</div>
   </li>`).join('')}</ol>
   <dl class="me-kv">
     <div><dt>所属</dt><dd>${esc(site.affiliation)}</dd></div>
