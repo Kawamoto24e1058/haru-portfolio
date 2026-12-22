@@ -294,6 +294,20 @@ function work() {
  * 最初の画面は「見出し・一言・ボタン1つ・代表作1つ」だけにする。
  * 数字（実際に使われた事実）は、スクロールしてすぐの帯に置く。
  */
+/** 最初の画面：シフトアプリを部品に分けて、奥行きのある位置に浮かせる（スクロールで1枚に重なる） */
+const EX_PARTS: [string, string][] = [
+  ['tabs', '3つのタブ'],
+  ['cal', 'カレンダー'],
+  ['mine', '自分のシフト'],
+  ['team', '一緒に働く人'],
+];
+function heroExplode(s: Shot) {
+  return `<div class="hero-pc ex">
+      ${shotImg(s, 'ex-base', true)}
+      ${EX_PARTS.map(([k, label]) => `<span class="ex-l ex-${k}" aria-hidden="true"><img src="${s.src}" alt="" width="${s.w}" height="${s.h}" decoding="async"><em>${label}</em></span>`).join('')}
+    </div>`;
+}
+
 function hero() {
   const dots = buildDots();
   const shift = track('shift');
@@ -311,7 +325,7 @@ function hero() {
   <a class="hero-art tile c-shift" href="${workPath('shift')}">
     <span class="hero-cap"><small>CASE 01・約10人が約4か月使用</small><b>シフトアプリ</b><span class="vh">のケースを読む</span></span>
     <span class="hero-go" aria-hidden="true">→</span>
-    ${shotImg(shift.shots![0], 'hero-pc', true)}
+    ${heroExplode(shift.shots![0])}
     ${shotImg(shift.shots![1], 'hero-sp', true)}
   </a>
   ${memo(siteNotes.hero)}
