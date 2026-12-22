@@ -212,7 +212,13 @@ function meVisual(n: number) {
   if (n === 2) return `
     <figure class="mv-reg">${img(reg)}<span class="mv-ring"></span></figure>
     <p class="mv-quote">「ミスが明らかに減った」<small>― 過去の文化祭を知る人</small></p>`;
-  return `<p class="mv-from">周りから</p><div class="mv-stamps"><span class="mv-stamp"><span>行動力が<br>ある</span></span><span class="mv-stamp"><span>困ったときに<br>頼れる</span></span></div>`;
+  return `<div class="mv-fork">
+    <p class="mv-fork-q">迷ったら</p>
+    <svg class="mv-road" viewBox="0 0 300 150" preserveAspectRatio="none" focusable="false"><path class="r-stay" pathLength="1" d="M20 75 H120 C 160 75, 170 120, 280 120"/><path class="r-go" pathLength="1" d="M20 75 H120 C 160 75, 170 30, 280 30"/></svg>
+    <span class="mv-dot"></span>
+    <span class="mv-opt is-go">動く</span>
+    <span class="mv-opt is-stay">現状維持</span>
+  </div>`;
 }
 
 function me() {
@@ -234,6 +240,7 @@ function me() {
     <dl class="pf-facts">
       <div><dt>12か月で作ったもの</dt><dd><b class="count">${made}</b>本<small>2025年12月〜2026年11月。ほぼ毎月</small></dd></div>
       <div><dt>本番で使われたもの</dt><dd><b class="count">2</b>つ<small>シフトアプリ（約10人・約4か月）、模擬店会計（文化祭の3日間）</small></dd></div>
+      <div><dt>周りから</dt><dd class="pf-said">${profile.said.map((x) => `「${esc(x)}」`).join('')}と言われます</dd></div>
       <div><dt>好きなこと</dt><dd><ul class="likes">${profile.likes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></dd></div>
       <div><dt>連絡先</dt><dd class="pf-links"><a href="mailto:${esc(site.email)}">${esc(site.email)}</a>${ext(site.github, 'GitHub')}</dd></div>
     </dl>

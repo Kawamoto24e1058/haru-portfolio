@@ -148,10 +148,6 @@ function initMe() {
       const el = en.target as HTMLElement;
       el.classList.add('on');
       io.unobserve(el);
-      // はんこが押された瞬間に、枠を小さくゆらす
-      if (el.querySelector('.mv-stamp')) [750, 1400].forEach((t) => setTimeout(() => {
-        el.classList.remove('v-shake'); void el.offsetWidth; el.classList.add('v-shake');
-      }, t));
     }
   }, { rootMargin: '0px 0px -30% 0px' });
   els.forEach((e) => io.observe(e));
